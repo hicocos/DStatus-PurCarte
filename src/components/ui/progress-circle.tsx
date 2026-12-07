@@ -7,6 +7,7 @@ interface CircleProgressProps {
   strokeWidth?: number;
   className?: string;
   showPercentage?: boolean;
+  label?: string;
   color?: string;
 }
 
@@ -17,6 +18,7 @@ export const CircleProgress: React.FC<CircleProgressProps> = ({
   strokeWidth = 4,
   className = "",
   showPercentage = true,
+  label,
   color = "",
 }) => {
   const available = Number.isFinite(value) && maxValue > 0;
@@ -59,7 +61,7 @@ export const CircleProgress: React.FC<CircleProgressProps> = ({
       </svg>
       {showPercentage && (
         <div className="absolute inset-0 flex items-center justify-center text-xs font-medium">
-          {available ? `${percentage.toFixed(0)}%` : "—"}
+          {label ?? (available ? window.DStatusTheme.format.percent(percentage).text : "—")}
         </div>
       )}
     </div>

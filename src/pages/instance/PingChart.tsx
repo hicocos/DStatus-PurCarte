@@ -1,3 +1,4 @@
+import { pingRows } from "@/services/ping-series";
 import { memo, useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -24,8 +25,6 @@ import { usePingChart } from "@/hooks/usePingChart";
 import {
   cutPeakValues,
   calculateTaskStats,
-  interpolateNullsLinear,
-  insertSeriesGapRows,
 } from "@/utils/RecordHelper";
 import { useAppConfig } from "@/config";
 import { ScrollableTooltip } from "@/components/ui/tooltip";
@@ -49,7 +48,9 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
   const { loading, error, pingHistory, historyBounds, isDataEmpty, pingTasksFull } = usePingChart(node, range);
   const historyStart = historyBounds?.start;
   const historyEnd = historyBounds?.end;
-  const [visiblePingTasks, setVisiblePingTasks] = useState<number[]>([]);
+  const [hiddenTasks, setHiddenTasks] = useState<Set<number>>(() => new Set());
+  const visiblePingTasks = useMemo(() => (pingHistory?.tasks ?? [])
+    .map(task => task.id).filter(id => !hiddenTasks.has(id)), [pingHistory?.tasks, hiddenTasks]);
   const [timeRange, setTimeRange] = useState<[number, number] | null>(null);
   const [brushIndices, setBrushIndices] = useState<{
     startIndex?: number;
@@ -61,18 +62,6 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
   const isMobile = useIsMobile();
   const { t } = useLocale();
   const { chartContentRef, handleChartMouseMove, tooltipProps } = useTooltipScrollLock();
-
-  useEffect(() => {
-    if (pingHistory?.tasks) {
-      const taskIds = pingHistory.tasks.map((t) => t.id);
-      setVisiblePingTasks((prevVisibleTasks) => {
-        const newVisibleTasks = taskIds.filter(
-          (id) => prevVisibleTasks.length === 0 || prevVisibleTasks.includes(id)
-        );
-        return newVisibleTasks.length > 0 ? newVisibleTasks : taskIds;
-      });
-    }
-  }, [pingHistory?.tasks]);
 
   useEffect(() => {
     setTimeRange(null);
@@ -90,185 +79,26 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
 
   const chartMargin = { top: 8, right: 16, bottom: 8, left: 16 };
 
-  const midData = useMemo(() => {
-    const data = pingHistory?.records || [];
-    const tasks = pingHistory?.tasks || [];
-    if (!data.length && historyStart === undefined) return [];
-
-    const taskIntervals = tasks
-      .map((t) => t.data_interval || t.interval)
-      .filter((v): v is number => typeof v === "number" && v > 0);
-    const fallbackIntervalSec = taskIntervals.length
-      ? Math.min(...taskIntervals)
-      : 60;
-
-    const toleranceMs = Math.min(
-      6000,
-      Math.max(800, Math.floor(fallbackIntervalSec * 1000 * 0.25))
-    );
-
-    // 使用分桶匹配替代线性扫描 O(n*m) -> O(n)
-    const bucketSize = toleranceMs * 2;
-    const grouped: Record<number, any> = {};
-    const bucketToAnchor = new Map<number, number>();
-
-    for (const rec of data) {
-      const ts = new Date(rec.time).getTime();
-      const bucket = Math.floor(ts / bucketSize);
-
-      let anchor: number | null = null;
-      for (const b of [bucket - 1, bucket, bucket + 1]) {
-        const candidate = bucketToAnchor.get(b);
-        if (candidate !== undefined && Math.abs(candidate - ts) <= toleranceMs) {
-          anchor = candidate;
-          break;
-        }
-      }
-
-      const use = anchor ?? ts;
-      if (!grouped[use]) {
-        grouped[use] = { time: new Date(use).toISOString(), __ts: use };
-        if (anchor === null) {
-          bucketToAnchor.set(bucket, use);
-        }
-      }
-      grouped[use][rec.task_id] =
-        typeof rec.value === "number" &&
-        Number.isFinite(rec.value) &&
-        rec.value >= 0
-          ? rec.value
-          : null;
-    }
-
-    if (historyStart !== undefined && historyEnd !== undefined) {
-      for (const time of [historyStart, historyEnd]) {
-        if (!grouped[time]) {
-          grouped[time] = {
-            time: new Date(time).toISOString(),
-            __ts: time,
-            __rangeAnchor: true,
-          };
-        }
-      }
-    }
-
-    const merged = Object.values(grouped).sort(
-      (a: any, b: any) => a.__ts - b.__ts
-    );
-
-    if (!merged.length) return [];
-
-    const lastTs = (merged as any[])[(merged as any[]).length - 1].__ts;
-    const fromTs = historyStart ?? lastTs - hours * 3600_000;
-    const toTs = historyEnd ?? Infinity;
-    let startIdx = 0;
-    for (let i = 0; i < (merged as any[]).length; i++) {
-      if ((merged as any[])[i].__ts >= fromTs) {
-        startIdx = Math.max(0, i - 1);
-        break;
-      }
-    }
-    return (merged as any[]).slice(startIdx).filter((row) => row.__ts <= toTs);
-  }, [pingHistory, hours, historyStart, historyEnd]);
-
   const chartData = useMemo(() => {
-    let full = midData;
-    const tasks = pingHistory?.tasks || [];
-    if (!full.length) return [];
-    const activeTasks = tasks.filter(
-      (task) => visiblePingTasks.length === 0 || visiblePingTasks.includes(task.id)
-    );
-    if (!activeTasks.length) {
-      return full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-    }
-    const keys = activeTasks.map((t) => String(t.id));
-    const intervalByKey = new Map(
-      activeTasks.map((task) => [
-        String(task.id),
-        Math.max(
-          30,
-          Number(task.data_interval) || Number(task.interval) || 60
-        ) * 1000,
-      ])
-    );
-
-    full = insertSeriesGapRows(full, intervalByKey, 1.5);
-
-    const autoMax = calculateAutoMaxPoints(full.length, keys.length);
-    const effectiveMax = pingChartMaxPoints > 0 ? pingChartMaxPoints : autoMax;
-    const preProcessMax =
-      effectiveMax > 0 ? Math.min(full.length, effectiveMax * 4) : 0;
-
-    if (preProcessMax > 0 && full.length > preProcessMax) {
-      const withTs = full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-      full = lttbDownsamplePreservingGaps(withTs, preProcessMax, keys);
-    }
-
-    if (cutPeak) {
-      full = cutPeakValues(full, keys);
-    }
-
-    // 使用 Uint8Array 替代 Set<string> 标记 null 值
-    const keyCount = keys.length;
-    const preservedNulls = new Uint8Array(full.length * keyCount);
-    for (let i = 0; i < full.length; i++) {
-      for (let ki = 0; ki < keyCount; ki++) {
-        if (full[i][keys[ki]] === null) {
-          preservedNulls[i * keyCount + ki] = 1;
-        }
-      }
-    }
-
-    full = interpolateNullsLinear(full, keys, {
-      maxGapMultiplier: 6,
-      minCapMs: 2 * 60_000,
-      maxCapMs: 30 * 60_000,
-    });
-
-    // 恢复原始 null 值
-    for (let i = 0; i < full.length; i++) {
-      for (let ki = 0; ki < keyCount; ki++) {
-        if (preservedNulls[i * keyCount + ki] === 1) {
-          full[i][keys[ki]] = null;
-        }
-      }
-    }
-
-    if (effectiveMax > 0 && full.length > effectiveMax) {
-      const withTs = full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-      return lttbDownsamplePreservingGaps(withTs, effectiveMax, keys);
-    }
-
-    return full.map((d: any) => ({
-      ...d,
-      time: d.__ts ?? new Date(d.time).getTime(),
-    }));
-  }, [midData, cutPeak, pingHistory?.tasks, pingChartMaxPoints, visiblePingTasks]);
+    const keys = visiblePingTasks.map(String);
+    const rows = pingRows([["", pingHistory?.records ?? []]], new Set(keys), historyStart, historyEnd);
+    const displayed = cutPeak ? cutPeakValues(rows, keys) : rows;
+    const limit = pingChartMaxPoints || calculateAutoMaxPoints(rows.length, keys.length);
+    return lttbDownsamplePreservingGaps(displayed, limit, keys);
+  }, [pingHistory, visiblePingTasks, historyStart, historyEnd, cutPeak, pingChartMaxPoints]);
 
   const handleTaskVisibilityToggle = (taskId: number) => {
-    setVisiblePingTasks((prev) =>
-      prev.includes(taskId)
-        ? prev.filter((id) => id !== taskId)
-        : [...prev, taskId]
-    );
+    setHiddenTasks(previous => {
+      const next = new Set(previous);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
   };
 
   const handleToggleAll = () => {
-    if (!pingHistory?.tasks) return;
-    if (visiblePingTasks.length === pingHistory.tasks.length) {
-      setVisiblePingTasks([]);
-    } else {
-      setVisiblePingTasks(pingHistory.tasks.map((t) => t.id));
-    }
+    const ids = pingHistory?.tasks.map(task => task.id) ?? [];
+    setHiddenTasks(visiblePingTasks.length === ids.length ? new Set(ids) : new Set());
   };
 
   const sortedTasks = useMemo(() => {

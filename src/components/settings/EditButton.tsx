@@ -9,7 +9,9 @@ interface EditButtonProps {
 const EditButton = ({ onClick }: EditButtonProps) => {
   const { t } = useLocale();
   return (
-    <Button aria-label={t("displayPrefs.title")} title={t("displayPrefs.title")} onClick={onClick} variant="ghost" size="icon">
+    <Button aria-label={t("displayPrefs.title")} title={t("displayPrefs.title")}
+      onClick={event => { event.currentTarget.focus({ preventScroll: true }); onClick(); }}
+      variant="ghost" size="icon">
       <SlidersHorizontal className="h-5 w-5" />
     </Button>
   );

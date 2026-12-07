@@ -5,7 +5,6 @@ import {
   formatUptime,
   formatLastSeen,
   getOSImage,
-  formatTrafficLimit,
 } from "@/utils";
 import type { NodeData } from "@/types/node";
 
@@ -14,7 +13,7 @@ import Flag from "./Flag";
 import { Tag } from "../ui/tag";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { ProgressBar } from "../ui/progress-bar";
-import { CircleProgress } from "../ui/progress-circle";
+import { PeriodTraffic } from "./PeriodTraffic";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
 import { NodeDisplayContainer } from "./NodeDisplay";
@@ -58,7 +57,7 @@ interface NodeGridProps {
   node: NodeData;
   enableSwap: boolean;
   selectTrafficProgressStyle: "circular" | "linear";
-  onShowDetails: () => void;
+  onShowDetails: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 export const NodeGrid = ({
@@ -78,9 +77,6 @@ export const NodeGrid = ({
     diskUsage,
     load,
     expired_at,
-    trafficPercentage,
-    trafficLimitEnabled,
-    trafficLimitInfinite,
   } = useNodeCommons(node);
   const { isShowHWBarInCard, isShowValueUnderProgressBar, gridExpiredAtDisplay, gridUptimeDisplay } = useAppConfig();
   const { t } = useLocale();
@@ -98,7 +94,7 @@ export const NodeGrid = ({
           href={node.detailAvailability === "ok" ? window.DStatusTheme.router.href("node", { sid: node.uuid }) : undefined}
           className="min-w-0 text-inherit transition-opacity duration-200 hover:opacity-80">
           <div className="flex items-center gap-2">
-            <Flag flag={node.region}></Flag>
+            <Flag region={node.regionBadge} />
             <img
               src={getOSImage(node.os)}
               alt={node.os}
@@ -120,7 +116,7 @@ export const NodeGrid = ({
           />
         </div>
         <div className="border-t border-(--gray-a4) my-2"></div>
-        {isShowHWBarInCard && (
+        {isShowHWBarInCard && isShowValueUnderProgressBar && (
           <div className="flex items-center justify-around whitespace-nowrap">
             <div className="flex items-center gap-1">
               <CpuIcon className="size-4 text-blue-600 flex-shrink-0" />
@@ -146,7 +142,7 @@ export const NodeGrid = ({
               <span className="w-12 text-right">{formatPercent(cpuUsage)}</span>
             </div>
           </div>
-          {isShowValueUnderProgressBar && (
+          {isShowValueUnderProgressBar && !isShowHWBarInCard && (
             <div className="flex text-xs items-center justify-between text-secondary-foreground">
               <span>
                 {Number.isFinite(node.cpu_cores) ? node.cpu_cores : "—"} {t("node.cores")}
@@ -227,43 +223,6 @@ export const NodeGrid = ({
             </div>
           )}
         </div>
-        {selectTrafficProgressStyle === "linear" && (
-          <div className="mb-1">
-            <div className="flex items-center justify-between">
-              <span>{t("node.traffic")}</span>
-              <div className="w-3/4 flex items-center gap-2">
-                <ProgressBar
-                  value={trafficLimitInfinite ? 0 : trafficPercentage}
-                />
-                <span className="w-12 text-right">
-                  {trafficLimitInfinite
-                    ? "∞"
-                    : trafficLimitEnabled
-                    ? formatPercent(trafficPercentage)
-                    : t(node.swap_total === 0 ? "node.off" : "node.notAvailable")}
-                </span>
-              </div>
-            </div>
-            <div className="flex text-xs items-center justify-between text-secondary-foreground">
-              <span>
-                {formatTrafficLimit(
-                  node.traffic_limit,
-                  node.traffic_limit_type,
-                  t
-                )}
-              </span>
-              <span>
-                {stats
-                  ? `${t("node.uploadPrefix")} ${formatBytes(
-                      stats.net_total_up
-                    )} ${t("node.downloadPrefix")} ${formatBytes(
-                      stats.net_total_down
-                    )}`
-                  : t("node.notAvailable")}
-              </span>
-            </div>
-          </div>
-        )}
         <div className="border-t border-(--gray-a4) my-2"></div>
         <div data-section="traffic">
           <div className="flex justify-between text-xs">
@@ -281,47 +240,17 @@ export const NodeGrid = ({
               </span>
             </div>
           </div>
-          {selectTrafficProgressStyle === "circular" && (
-            <div className="flex items-center justify-between text-xs mt-2">
-              <span className="w-1/5">{t("node.traffic")}</span>
-              <div className="flex items-center justify-between w-4/5">
-                <div className="flex items-center justify-center w-1/4 h-8">
-                  {trafficLimitEnabled && (
-                    <CircleProgress
-                      value={trafficLimitInfinite ? 0 : trafficPercentage}
-                      maxValue={100}
-                      size={32}
-                      strokeWidth={4}
-                      showPercentage={true}
-                    />
-                  )}
-                </div>
-                <div className="w-3/4 text-right">
-                  <div>
-                    <span>
-                      {t("node.uploadPrefix")}{" "}
-                      {stats
-                        ? formatBytes(stats.net_total_up)
-                        : t("node.notAvailable")}
-                    </span>
-                    <span className="ml-2">
-                      {t("node.downloadPrefix")}{" "}
-                      {stats
-                        ? formatBytes(stats.net_total_down)
-                        : t("node.notAvailable")}
-                    </span>
-                  </div>
-                  {trafficLimitEnabled && isOnline && stats && (
-                    <div className="text-right">
-                      {formatTrafficLimit(
-                        node.traffic_limit,
-                        node.traffic_limit_type,
-                        t
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs">
+            <span>{t("node.sinceBoot")}</span>
+            <span className="flex flex-wrap gap-x-2 tabular-nums">
+              <span>{t("node.uploadPrefix")} {formatBytes(stats?.net_total_up ?? NaN)}</span>
+              <span>{t("node.downloadPrefix")} {formatBytes(stats?.net_total_down ?? NaN)}</span>
+            </span>
+          </div>
+          {node.traffic && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>{t("node.periodTraffic")}</span>
+              <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
             </div>
           )}
         </div>
@@ -333,7 +262,7 @@ export const NodeGrid = ({
           const showExpiry = gridExpiredAtDisplay === "show" ||
             (gridExpiredAtDisplay === "hideUnset" && expired_at !== t("node.notSet"));
           const showUptime = gridUptimeDisplay === "show" ||
-            (gridUptimeDisplay === "hideUnset" && (isOnline ? stats : stats?.time));
+            (gridUptimeDisplay === "hideUnset" && (isOnline ? Number.isFinite(stats?.uptime) : stats?.time));
           if (!showExpiry && !showUptime) return null;
           return (
             <div className="flex justify-between text-xs">

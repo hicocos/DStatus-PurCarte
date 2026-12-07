@@ -1,6 +1,7 @@
 import { useHostStore } from "@/hooks/useHostStore";
 import { useMemo } from "react";
 import type { DiskHistoryRange, HistoryRange } from "@/dstatus-theme";
+import { diskOptions } from "@/services/disk-series";
 import { bounds, readResource } from "@/services/dstatus-history";
 
 export function useLoadCharts(sid: string, range: HistoryRange, diskRange: DiskHistoryRange, selectedMount: string) {
@@ -14,9 +15,9 @@ export function useLoadCharts(sid: string, range: HistoryRange, diskRange: DiskH
   const loadSeries = load.data;
   const speedSeries = speed.data;
   const diskSeries = disk.data;
-  const partition = diskSeries?.series.find(item => item.mount === selectedMount)
-    ?? diskSeries?.series.find(item => item.mount === diskSeries.principalMount)
-    ?? diskSeries?.series[0];
+  const mounts = useMemo(() => diskOptions(diskSeries), [diskSeries]);
+  const selected = mounts.find(item => item.key === selectedMount) ?? mounts.find(item => item.principal) ?? mounts[0];
+  const partition = selected?.series;
 
   const chartData = useMemo(() => loadSeries?.t.map((time, i) => ({
     time, cpu: loadSeries.cpu?.[i] ?? null, ram: loadSeries.memory?.[i] ?? null,
@@ -30,7 +31,7 @@ export function useLoadCharts(sid: string, range: HistoryRange, diskRange: DiskH
   })) ?? [], [partition, diskSeries]);
 
   return {
-    chartData, speedData, diskData, load, speed, disk, mount: partition?.mount,
+    chartData, speedData, diskData, load, speed, disk, mounts, selected,
     loadBounds: bounds(loadSeries), speedBounds: bounds(speedSeries), diskBounds: bounds(diskSeries),
   };
 }

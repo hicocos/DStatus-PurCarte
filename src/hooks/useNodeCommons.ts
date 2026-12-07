@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { formatPrice, isTrafficLimitInfinite } from "@/utils";
+import { formatPrice } from "@/utils";
 import type { NodeData } from "@/types/node";
 import type { RpcNodeStatus } from "@/types/rpc";
 import { useNodeData } from "@/contexts/NodeDataContext";
@@ -59,9 +59,9 @@ export const useNodeListCommons = (searchTerm: string) => {
 
   const filteredNodes = useMemo(() => {
     const nodes = combinedNodes.filter(node => {
-      if (selectedGroup !== ALL_GROUP && !node.group.split(";").some(group => group.trim() === selectedGroup.trim())) return false;
+      if (selectedGroup !== ALL_GROUP && !node.groups.includes(selectedGroup)) return false;
       if (searchWords.length === 0) return true;
-      const text = [node.name, node.uuid, node.region, node.regionName, node.regionCode, node.group, node.tags, node.cpu_name, node.os]
+      const text = [node.name, node.uuid, node.region, node.regionName, node.regionCode, ...node.groups, ...node.tags.map(tag => tag.name), node.cpu_name, node.os]
         .join("\n").normalize("NFKC").toLowerCase();
       return searchWords.every(word => text.includes(word));
     });
@@ -85,8 +85,10 @@ export const useNodeListCommons = (searchTerm: string) => {
           };
           const statsKey = sortMap[sortKey];
 
-          const aValue = Number(a.stats?.[statsKey] || 0);
-          const bValue = Number(b.stats?.[statsKey] || 0);
+          const aValue = Number(a.stats?.[statsKey]);
+          const bValue = Number(b.stats?.[statsKey]);
+          if (!Number.isFinite(aValue)) return Number.isFinite(bValue) ? 1 : 0;
+          if (!Number.isFinite(bValue)) return -1;
 
           if (sortOrder === "asc") {
             return aValue - bValue;
@@ -139,12 +141,10 @@ export const useNodeListCommons = (searchTerm: string) => {
   };
 };
 
-export const useNodeCommons = (node: NodeData & { stats?: any; _liveDataReady?: boolean }) => {
+export const useNodeCommons = (node: NodeData & { stats?: RpcNodeStatus; _liveDataReady?: boolean }) => {
   const { stats, _liveDataReady } = node;
   const { t } = useLocale();
   const isOnline = stats ? stats.online : false;
-  const trafficLimitInfinite = isTrafficLimitInfinite(node.traffic_limit);
-  const trafficLimitEnabled = Boolean(node.traffic_limit);
   // 离线确认：liveData 已到达且节点不在线（包括 stats 为 undefined 的从未上线节点）
   const isConfirmedOffline = _liveDataReady ? !isOnline : false;
   const price = formatPrice(node.price, node.currency, node.billing_cycle, t);
@@ -155,74 +155,27 @@ export const useNodeCommons = (node: NodeData & { stats?: any; _liveDataReady?: 
   const diskUsage = isOnline ? (stats?.diskUsage ?? NaN) : NaN;
   const loadValues = [stats?.load, stats?.load5, stats?.load15];
   const load = isOnline && loadValues.every(Number.isFinite)
-    ? loadValues.map(value => value.toFixed(2)).join(" | ")
+    ? loadValues.map(value => value!.toFixed(2)).join(" | ")
     : t("node.notAvailable");
 
-  const daysLeft =
-    node.expired_at && new Date(node.expired_at).getTime() > 0
-      ? Math.ceil(
-          (new Date(node.expired_at).getTime() - new Date().getTime()) /
-            (1000 * 60 * 60 * 24)
-        )
-      : null;
-
-  let daysLeftTag = node.permanent ? `${t("node.longTerm")}<green>` : null;
-  if (daysLeft !== null) {
-    const daysLeftText = t("node.daysLeft", { daysLeft: daysLeft });
-    if (daysLeft < 0) {
-      daysLeftTag = `${t("node.expired")}<red>`;
-    } else if (daysLeft <= 7) {
-      daysLeftTag = `${daysLeftText}<red>`;
-    } else if (daysLeft <= 15) {
-      daysLeftTag = `${daysLeftText}<orange>`;
-    } else if (daysLeft < 36500) {
-      daysLeftTag = `${daysLeftText}<green>`;
-    } else {
-      daysLeftTag = `${t("node.longTerm")}<green>`;
-    }
-  }
-
-  const expired_at =
-    node.permanent || (daysLeft !== null && daysLeft > 36500)
-      ? t("node.longTerm")
-      : node.expired_at && new Date(node.expired_at).getTime() > 0
-      ? new Date(node.expired_at).toLocaleDateString(undefined, {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        })
-      : t("node.notSet");
-
-  const publicRemarkTagList = node.public_remark
-    ? node.public_remark
-        .split(";")
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-    : [];
-
-  const priceTagIndex = price ? publicRemarkTagList.length : -1;
-
+  const expiry = node.expiry;
+  const hasExpiry = expiry && expiry.state !== "unset";
+  const format = window.DStatusTheme.format;
+  const expired_at = hasExpiry ? format.expiry(expiry, "date").text : t("node.notSet");
   const tagList = [
-    ...publicRemarkTagList,
-    ...(price ? [price] : []),
-    ...(daysLeftTag ? [daysLeftTag] : []),
-    ...(typeof node.tags === "string"
-      ? node.tags
-          .split(";")
-          .map((tag) => tag.trim())
-          .filter(Boolean)
-      : []),
+    ...(price ? [{ name: price }] : []),
+    ...(hasExpiry ? [{
+      name: format.expiry(expiry, "remaining").text,
+      color: expiry.severity === "critical" ? "red" : expiry.severity === "warn" ? "orange" : "green",
+    }] : []),
+    ...node.tags,
   ];
-
-  // DStatus accounts for the traffic billing period independently of since-boot NIC totals.
-  const trafficPercentage = node.traffic_usage ?? NaN;
 
   return {
     stats,
     isOnline,
     isConfirmedOffline,
     tagList,
-    priceTagIndex,
     cpuUsage,
     memUsage,
     swapUsage,
@@ -230,8 +183,5 @@ export const useNodeCommons = (node: NodeData & { stats?: any; _liveDataReady?: 
     load,
     price,
     expired_at,
-    trafficPercentage,
-    trafficLimitEnabled,
-    trafficLimitInfinite,
   };
 };

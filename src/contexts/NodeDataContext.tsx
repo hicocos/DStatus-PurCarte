@@ -26,14 +26,14 @@ function useNodesInternal() {
     const frames = "list" in raw ? raw.list : [raw];
     const statuses: RpcNodeStatusMap = Object.create(null);
     const nodes = frames.map((frame, index) => {
-      statuses[frame.sid] = toThemeStatus(frame, resource.receivedAt, config, Boolean(sid));
+      statuses[frame.sid] = toThemeStatus(frame, config, Boolean(sid));
       return toThemeNode(frame, index, config, Boolean(sid));
     });
     return { nodes, liveData: statuses };
   }, [resource, config, sid]);
   const refreshNodes = useCallback(() => source.refresh(), [source]);
   const getGroups = useCallback(() => Array.from(new Set(
-    nodes.flatMap(node => node.group.split(";")).filter(Boolean)
+    nodes.flatMap(node => node.groups).filter(Boolean)
   )), [nodes]);
   const loading = resource.phase === "loading" && !resource.data;
   const error = resource.availability !== "ok"

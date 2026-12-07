@@ -6,6 +6,7 @@ import type { HistoryRange, NetworkQualityRange } from "@/dstatus-theme";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import Instance from "./Instance";
+import TrafficDetails from "./TrafficDetails";
 const LoadCharts = lazy(() => import("./LoadCharts"));
 const PingChart = lazy(() => import("./PingChart"));
 import Loading from "@/components/loading";
@@ -14,7 +15,7 @@ import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
 import { Card } from "@/components/ui/card";
 import { useHostStore } from "@/hooks/useHostStore";
-import { LOAD_RANGES, PING_HOURS } from "@/services/dstatus-history";
+import { LOAD_RANGES, useNetworkRanges } from "@/services/dstatus-history";
 
 const InstancePage = () => {
   const { uuid } = useParams<{ uuid: string }>();
@@ -27,8 +28,8 @@ const InstancePage = () => {
   const chartType = route.params.tab === "network-quality" && enablePingChart ? "ping" : "load";
   const range = route.params.query?.range;
   const loadRange: HistoryRange = LOAD_RANGES.find(item => item.key === range)?.key ?? "10min";
-  const pingRange: NetworkQualityRange = range && Object.hasOwn(PING_HOURS, range)
-    ? range as NetworkQualityRange : "1h";
+  const { available: pingRanges, unavailable } = useNetworkRanges();
+  const pingRange = pingRanges.find(key => key === range) ?? pingRanges[0];
   const selectChart = (tab: "overview" | "network-quality", nextRange?: HistoryRange | NetworkQualityRange) => {
     if (uuid) router.navigate(router.href("node", { sid: uuid, tab, query: { range: nextRange } }));
   };
@@ -61,7 +62,7 @@ const InstancePage = () => {
         </Button>
         <div className="min-w-0 flex-1 self-center">
           <div className="flex min-w-0 items-start gap-2 text-primary">
-            <Flag flag={node.region} />
+            <Flag region={node.regionBadge} />
             <h1 className="min-w-0 text-lg leading-snug font-bold wrap-anywhere sm:text-2xl">{node.name}</h1>
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-sm text-secondary-foreground">
@@ -72,6 +73,7 @@ const InstancePage = () => {
       </Card>
 
       {enableInstanceDetail && <Instance node={node} />}
+      {chartType === "load" && <TrafficDetails key={node.uuid} sid={node.uuid} />}
 
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-center">
         {enablePingChart && (
@@ -90,7 +92,7 @@ const InstancePage = () => {
           {chartType === "load" ? LOAD_RANGES.map(({ key }) => (
             <Button key={key} size="sm" className="h-11 px-1.5 md:px-3" variant={loadRange === key ? "default" : "ghost"}
               aria-pressed={loadRange === key} onClick={() => loadRange !== key && selectChart("overview", key)}>{key}</Button>
-          )) : (Object.keys(PING_HOURS) as NetworkQualityRange[]).map(key => (
+          )) : pingRanges.map(key => (
             <Button key={key} size="sm" className="h-11 px-1.5 md:px-3" variant={pingRange === key ? "default" : "ghost"}
               aria-pressed={pingRange === key} onClick={() => pingRange !== key && selectChart("network-quality", key)}>{key}</Button>
           ))}
@@ -110,12 +112,12 @@ const InstancePage = () => {
               range={loadRange}
               liveData={stats}
             />
-          ) : (
+          ) : pingRange ? (
             <PingChart
               node={node}
               range={pingRange}
             />
-          )}
+          ) : <p role="status">{unavailable || t("chart.noData")}</p>}
         </Suspense>
       </div>
     </div>

@@ -1,18 +1,17 @@
+import type { Availability, ExpiryView, RegionView, TagView, TrafficSummary } from "../dstatus-theme";
+
 export interface NodeData {
   uuid: string;
-  detailAvailability?: import("../dstatus-theme").Availability;
-  permanent?: boolean;
-  traffic_usage?: number | null;
+  detailAvailability: Availability;
+  expiry: ExpiryView | null;
+  traffic: TrafficSummary | null;
   name: string;
   cpu_name: string;
-  virtualization: string;
-  arch: string;
   cpu_cores: number;
   cpu_physical_cores?: number;
   os: string;
-  kernel_version: string;
-  gpu_name: string;
   region: string;
+  regionBadge: RegionView | null;
   regionName?: string;
   regionCode?: string;
   mem_total: number;
@@ -22,12 +21,8 @@ export interface NodeData {
   price: number;
   billing_cycle: number;
   currency: string;
-  expired_at: string | null;
-  group: string;
-  tags: string;
-  public_remark: string;
-  traffic_limit?: number;
-  traffic_limit_type?: "sum" | "max" | "min" | "up" | "down";
+  groups: string[];
+  tags: TagView[];
   created_at: string;
   updated_at: string;
 }

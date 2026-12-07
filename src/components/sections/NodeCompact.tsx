@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Flag from "./Flag";
 import { Tag } from "../ui/tag";
+import { PeriodTraffic } from "./PeriodTraffic";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { useLocale } from "@/config/hooks";
 import { NodeDisplayContainer } from "./NodeDisplay";
@@ -47,7 +48,7 @@ export const NodeCompactContainer = ({ nodes }: NodeCompactContainerProps) => {
 
 interface NodeCompactProps {
   node: NodeData;
-  onShowDetails: () => void;
+  onShowDetails: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
@@ -63,7 +64,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
     expired_at,
   } = useNodeCommons(node);
   const { t } = useLocale();
-  const { compactExpiredAtDisplay, compactUptimeDisplay } = useAppConfig();
+  const { compactExpiredAtDisplay, compactUptimeDisplay, selectTrafficProgressStyle } = useAppConfig();
 
   return (
     <Card
@@ -78,7 +79,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
           href={node.detailAvailability === "ok" ? window.DStatusTheme.router.href("node", { sid: node.uuid }) : undefined}
           className="min-w-0 text-inherit transition-opacity duration-200 hover:opacity-80">
           <div className="flex items-center gap-2 min-w-0">
-            <Flag flag={node.region} size={"4"}></Flag>
+            <Flag region={node.regionBadge} small />
             <img
               src={getOSImage(node.os)}
               alt={node.os}
@@ -119,7 +120,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
           </div>
         </div>
         <div className="flex grid grid-cols-2">
-          <div className="flex items-center col-span-1">
+          <div className="flex items-center col-span-1" title={t("node.network")}>
             <GaugeIcon className="size-5 text-(--accent-11) mr-2" />
             <div>
               <div>
@@ -136,7 +137,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
               </div>
             </div>
           </div>
-          <div className="flex items-center col-span-1">
+          <div className="flex items-center col-span-1" title={t("node.sinceBoot")}>
             <ArrowUpDownIcon className="size-5 text-(--accent-11) mr-2" />
             <div>
               <div>
@@ -154,11 +155,17 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
             </div>
           </div>
         </div>
+        {node.traffic && (
+          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-(--gray-a4) pt-1">
+            <span>{t("node.periodTraffic")}</span>
+            <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
+          </div>
+        )}
         {(() => {
           const showExpiry = compactExpiredAtDisplay === "show" ||
             (compactExpiredAtDisplay === "hideUnset" && expired_at !== t("node.notSet"));
           const showUptime = compactUptimeDisplay === "show" ||
-            (compactUptimeDisplay === "hideUnset" && (isOnline ? stats : stats?.time));
+            (compactUptimeDisplay === "hideUnset" && (isOnline ? Number.isFinite(stats?.uptime) : stats?.time));
           if (!showExpiry && !showUptime) return null;
           return (
             <div className={`flex grid ${showExpiry && showUptime ? "grid-cols-2" : "grid-cols-1"}`}>

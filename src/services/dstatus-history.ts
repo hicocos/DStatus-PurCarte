@@ -14,9 +14,18 @@ export const PING_HOURS: Record<NetworkQualityRange, number> = {
   "1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720,
 };
 
-export function pingPreviewRange(hours: number): NetworkQualityRange {
-  if (!Number.isFinite(hours) || hours <= 0) return "1h";
-  return (Object.keys(PING_HOURS) as NetworkQualityRange[]).find(range => PING_HOURS[range] >= hours) ?? "30d";
+export function useNetworkRanges() {
+  const host = window.DStatusTheme;
+  const { available, denied } = useHostStore(host.networkQuality.ranges);
+  const firstDenial = denied[0];
+  const unavailable = !available.length && firstDenial
+    ? host.format.availability(firstDenial.availability, firstDenial.reason).text : null;
+  return { available, unavailable };
+}
+
+export function pingPreviewRange(hours: number, available: NetworkQualityRange[]) {
+  const ordered = [...available].sort((a, b) => PING_HOURS[a] - PING_HOURS[b]);
+  return ordered.find(range => PING_HOURS[range] >= (Number.isFinite(hours) ? hours : 1)) ?? ordered.at(-1);
 }
 
 export function readResource<T>(resource: Resource<T> | undefined) {
@@ -80,6 +89,7 @@ export function nodePing(data: NodeNetworkHistoryValue) {
 export function fleetPing(board: NetworkQualityBoard, slots: NetworkQualitySlots) {
   const all = new Map<string, PingHistoryResponse>();
   for (const node of board.nodes) {
+    if (node.readState.availability !== "ok" || node.readState.readState !== "ok") continue;
     const records: PingHistoryRecord[] = [];
     const tasks: PingTask[] = [];
     for (const target of board.targets) {
@@ -113,7 +123,8 @@ export function useFleetPing(range: NetworkQualityRange | undefined) {
 
 export function formatLossStat(value: number | null, loss: number | null, unknown: string) {
   if (value === null && loss === null) return unknown;
-  const latency = value === null ? "—" : `${value.toFixed(1)} ms`;
-  const percent = loss === null ? "—" : `${loss.toFixed(1)}%`;
+  const format = window.DStatusTheme.format;
+  const latency = value === null ? "—" : format.latency(value).text;
+  const percent = loss === null ? "—" : format.loss(loss).text;
   return `${latency} | ${percent}`;
 }

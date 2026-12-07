@@ -166,11 +166,11 @@ export const StatsBar = (props: StatsBarProps) => {
           ? ["..."]
           : [
               `${t("node.uploadPrefix")} ${formatBytes(
-                stats.currentSpeedUp
-              )}/s`,
+                stats.currentSpeedUp, true
+              )}`,
               `${t("node.downloadPrefix")} ${formatBytes(
-                stats.currentSpeedDown
-              )}/s`,
+                stats.currentSpeedDown, true
+              )}`,
             ],
         isLabelVertical: !isMobile && isShowStatsInHeader,
         textLeft: true,
