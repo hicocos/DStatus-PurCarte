@@ -1,5 +1,5 @@
 import { formatPercent } from "@/utils/formatHelper";
-import { cn, formatBytes, formatUptime, formatLastSeen } from "@/utils";
+import { cn, formatBytes } from "@/utils";
 import type { NodeData } from "@/types/node";
 
 import {
@@ -11,6 +11,7 @@ import {
 import Flag from "./Flag";
 import { Tag } from "../ui/tag";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
+import { NodeCardLoad, NodeCardTimes } from "./NodeCardMetrics";
 import { PeriodTraffic } from "./PeriodTraffic";
 import { ProgressBar } from "../ui/progress-bar";
 import { memo, useState } from "react";
@@ -130,31 +131,7 @@ const NodeTableRow = memo(function NodeTableRow({
               className="text-xs"
               tags={tagList}
             />
-            {(() => {
-              const showExpiry = tableExpiredAtDisplay === "show" ||
-                (tableExpiredAtDisplay === "hideUnset" && expired_at !== t("node.notSet"));
-              const showUptime = tableUptimeDisplay === "show" ||
-                (tableUptimeDisplay === "hideUnset" && (isOnline ? Number.isFinite(stats?.uptime) : stats?.time));
-              const parts: string[] = [];
-              if (isOnline && stats) {
-                if (showExpiry) parts.push(expired_at);
-                if (showUptime) parts.push(formatUptime(stats.uptime, t));
-              } else if (!isOnline) {
-                if (showExpiry) parts.push(expired_at);
-                if (showUptime && stats?.time) parts.push(`${t("node.lastSeen")} ${formatLastSeen(stats.time, t)}`);
-              }
-              const text = parts.length > 0
-                ? parts.join(" | ")
-                : (!isOnline || !stats) && (showExpiry || showUptime)
-                  ? t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
-                  : null;
-              if (!text) return null;
-              return (
-                <div className="flex text-xs">
-                  <span>{text}</span>
-                </div>
-              );
-            })()}
+            <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={tableExpiredAtDisplay} uptimeMode={tableUptimeDisplay} />
           </div>
         </div>
         <div className="col-span-1 flex items-center text-left">
@@ -249,12 +226,12 @@ const NodeTableRow = memo(function NodeTableRow({
             )}
           </div>
         </div>
-        <div className="col-span-1 text-left">
-          <div>
+        <div className="col-span-1 text-left tabular-nums">
+          <div title={t("chart.upload")}>
             {t("node.uploadPrefix")}{" "}
             {stats ? formatBytes(stats.net_out, true) : t("node.notAvailable")}
           </div>
-          <div>
+          <div title={t("chart.download")}>
             {t("node.downloadPrefix")}{" "}
             {stats ? formatBytes(stats.net_in, true) : t("node.notAvailable")}
           </div>
@@ -274,9 +251,7 @@ const NodeTableRow = memo(function NodeTableRow({
           )}
         </div>
         <div className="col-span-1">
-          {load.split("|").map((item, index) => (
-            <div key={index}>{item.trim()}</div>
-          ))}
+          <NodeCardLoad load={load} table />
         </div>
       </div>
       {showDetails && (

@@ -171,7 +171,7 @@ const LoadCharts = memo(
 
     // 根据配置渲染图表
     const renderChart = (config: any) => {
-      const { loading, error, stale } = config.resource;
+      const { loading, error } = config.resource;
       const historyBounds = config.bounds;
       const axisHours = historyBounds ? (historyBounds.end - historyBounds.start) / 3_600_000 : hours;
       const keys: string[] = config.series?.map((series: { dataKey: string }) => series.dataKey) ?? [config.dataKey];
@@ -306,9 +306,6 @@ const LoadCharts = memo(
               </div>
             )}
           </div>
-          {!isDataEmpty && (stale || error) && <p role="status" className="px-4 pb-2 text-xs text-secondary-foreground">
-            {[error, stale && t("displayPrefs.stale")].filter(Boolean).join(" · ")}
-          </p>}
         </Card>
       );
     };

@@ -45,7 +45,8 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
   const { enableCutPeak, pingChartMaxPoints, monitorNodeSortMode, monitorNodeCustomOrder } = useAppConfig();
   const format = window.DStatusTheme.format;
   const hours = PING_HOURS[range];
-  const { loading, error, stale, pingHistory, historyBounds, pingTasksFull } = usePingChart(node, range);
+  const { loading, error: readError, pingHistory, historyBounds, pingTasksFull } = usePingChart(node, range);
+  const error = pingHistory ? null : readError;
   const historyStart = historyBounds?.start;
   const historyEnd = historyBounds?.end;
   const [hiddenTasks, setHiddenTasks] = useState<Set<number>>(() => new Set());
@@ -238,15 +239,11 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
           <Loading text={t("chart.loadingData")} />
         </div>
       )}
-      {error && !pingHistory && (
+      {error && (
         <div className="absolute inset-0 flex items-center justify-center purcarte-blur rounded-lg z-10">
           <p className="text-red-500">{error}</p>
         </div>
       )}
-
-      {pingHistory && (stale || error) && <p role="status" className="px-2 text-sm">
-        {t("displayPrefs.stale")} {error}
-      </p>}
 
       {pingHistory?.tasks && pingHistory.tasks.length > 0 && (
         <Card className="relative">

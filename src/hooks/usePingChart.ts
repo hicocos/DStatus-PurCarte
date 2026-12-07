@@ -10,7 +10,7 @@ export function usePingChart(node: NodeData, range: NetworkQualityRange) {
   const result = readResource(useHostStore(store));
   const chart = useMemo(() => result.data ? nodePing(result.data) : null, [result.data]);
   return {
-    loading: result.loading, error: result.error, stale: result.stale,
+    loading: result.loading, error: result.error,
     historyBounds: bounds(result.data), pingHistory: chart?.pingHistory,
     pingTasksFull: chart?.pingTasksFull,
   };

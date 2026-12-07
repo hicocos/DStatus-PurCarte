@@ -15,7 +15,7 @@ function TrafficHistory({ handle }: { handle: NodeHandle }) {
   const [granularity, setGranularity] = useState<TrafficGranularity>("day");
   const store = useMemo(() => handle.trafficHistory(granularity), [handle, granularity]);
   const resource = useHostStore(store);
-  const { data, error, loading, stale } = readResource(resource);
+  const { data, error, loading } = readResource(resource);
   const issue = data && data.availability !== "ok" ? format.availability(data.availability).text
     : data && data.readState !== "ok" ? (data.error ? format.error(data.error).text : format.state("read", data.readState).text) : null;
   return <div className="space-y-2">
@@ -25,8 +25,6 @@ function TrafficHistory({ handle }: { handle: NodeHandle }) {
         {t("trafficDetails." + key)}
       </Button>)}
     </div>
-    {data?.buckets.length && !issue && (stale || error)
-      ? <p role="status">{[error, stale && t("displayPrefs.stale")].filter(Boolean).join(" · ")}</p> : null}
     {issue || !data?.buckets.length ? <p role="status">{issue || error || t(loading ? "chart.loadingData" : "chart.noData")}</p> :
       <div className="max-h-72 overflow-auto overscroll-contain">
         <table className="w-full text-start text-sm tabular-nums">
@@ -58,7 +56,7 @@ function TrafficPanel({ sid }: { sid: string }) {
   const { format } = window.DStatusTheme;
   const handle = useMemo(() => window.DStatusTheme.node(sid), [sid]);
   const resource = useHostStore(handle.traffic);
-  const { data, error, loading, stale } = readResource(resource);
+  const { data, error, loading } = readResource(resource);
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = useId();
   const summary = data && data[data.effectiveView];
@@ -83,12 +81,11 @@ function TrafficPanel({ sid }: { sid: string }) {
         {t("trafficDetails." + view)}
       </Button>)}
     </div>}
-    {(error || stale) && <p role="status">{[error, stale && t("displayPrefs.stale")].filter(Boolean).join(" · ")}</p>}
     {valid ? <dl className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-4">
       {metrics.map(([label, value]) => <div key={label} className="min-w-0">
         <dt className="text-sm text-secondary-foreground">{label}</dt><dd className="wrap-anywhere font-medium">{value}</dd>
       </div>)}
-    </dl> : !error && <p role="status">{stateText}</p>}
+    </dl> : <p role="status">{error || stateText}</p>}
     {precision && <p className="text-sm text-secondary-foreground">{precision}</p>}
     {resource.availability === "ok" && <>
       <Button variant="outline" size="sm" className="h-11" aria-expanded={historyOpen} aria-controls={historyId}

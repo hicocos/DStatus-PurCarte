@@ -71,7 +71,6 @@ export default function OpenMap({ onClose }: { onClose: () => void }) {
       {!overview ? <p role="status" className="p-4">{resource.availability !== "ok" ? sdk.format.availability(resource.availability).text
         : resource.error ? sdk.format.error(resource.error).text : t(resource.phase === "loading" ? "chart.loadingData" : "chart.noData")}</p>
         : <>
-          {resource.freshness === "stale" && <p role="status" className="px-4">{t("homePage.lastKnown")}</p>}
           {useGlobe ? <div id="earth-render-area">
             <Suspense fallback={<p role="status" className="p-4">{t("enhanced.earth.loading")}</p>}>
               <GlobeRenderer pointsData={points} bgConfig={bgConfig} themeColor={themeColor} onUnavailable={() => setNoWebGL(true)} />

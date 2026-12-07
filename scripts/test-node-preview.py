@@ -1,4 +1,4 @@
-"""Check a running theme preview with a public node that allows visitor details.
+"""Check node previews and display settings on a panel that allows visitor details.
 
     python -m pip install playwright
     python -m playwright install chromium
@@ -9,12 +9,45 @@ Optionally set CHROMIUM_PATH to use an existing browser. No panel data is saved.
 import argparse
 import os
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+
+def check_settings(page, width, height):
+    opener = page.get_by_role("button", name="本机显示设置", exact=True)
+    opener.click()
+    mobile = width < 768
+    panel = page.get_by_role("dialog" if mobile else "complementary", name="本机显示设置")
+    expect(panel).to_be_visible()
+    if mobile:
+        bounds = panel.bounding_box()
+        assert bounds["height"] < height * 0.9, "Settings occupy the whole phone screen"
+        assert bounds["y"] > 0 and bounds["y"] + bounds["height"] <= height + 1
+    slider = panel.get_by_role("slider")
+    slider.focus()
+    slider.press("End")
+    expect(slider).to_have_value("98")
+    switch = panel.get_by_role("switch", name="线形流量进度条")
+    original = switch.is_checked()
+    switch.click()
+    expect(switch).to_be_checked(checked=not original)
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    expect(opener).to_be_focused()
+    opener.click()
+    expect(slider).to_have_value("98")
+    expect(switch).to_be_checked(checked=not original)
+    panel.get_by_role("button", name="恢复默认").click()
+    expect(slider).to_have_value("85")
+    if mobile:
+        page.mouse.click(2, 2)
+    else:
+        panel.get_by_role("button", name="关闭").click()
+    expect(panel).to_be_hidden()
 
 
 def check(browser, url, node, width, height, scheme):
     context = browser.new_context(
-        viewport={"width": width, "height": height},
+        viewport={"width": width, "height": height}, locale="zh-CN",
         is_mobile=width < 600, has_touch=width < 600, color_scheme=scheme,
     )
     try:
@@ -71,6 +104,7 @@ def check(browser, url, node, width, height, scheme):
         opener.click()
         close.click()
         dialog.wait_for(state="hidden")
+        check_settings(page, width, height)
         print(f"PASS {width}x{height} {scheme}, detail scrolled {distance}px")
     finally:
         context.close()

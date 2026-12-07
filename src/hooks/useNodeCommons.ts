@@ -101,10 +101,7 @@ export const useNodeCommons = (node: NodeData & { stats?: RpcNodeStatus }) => {
   const memUsage = isOnline ? (stats?.memoryUsage ?? NaN) : NaN;
   const swapUsage = isOnline ? (stats?.swapUsage ?? NaN) : NaN;
   const diskUsage = isOnline ? (stats?.diskUsage ?? NaN) : NaN;
-  const loadValues = [stats?.load, stats?.load5, stats?.load15];
-  const load = isOnline && loadValues.every(Number.isFinite)
-    ? loadValues.map(value => value!.toFixed(2)).join(" | ")
-    : t("node.notAvailable");
+  const load = isOnline && stats ? [stats.load, stats.load5, stats.load15] as const : null;
 
   const expiry = node.expiry;
   const hasExpiry = expiry && expiry.state !== "unset";

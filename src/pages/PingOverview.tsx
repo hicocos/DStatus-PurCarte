@@ -181,7 +181,8 @@ const PingOverview = memo(() => {
   const format = window.DStatusTheme.format;
   const chartHours = range ? PING_HOURS[range] : 1;
   const { all: allPingData, tasks: pingTasksFull, bounds: historyBounds,
-    hasSnapshot, stale, loading: dataLoading, error: dataError } = useFleetPing(range);
+    hasSnapshot, loading: dataLoading, error: readError } = useFleetPing(range);
+  const dataError = hasSnapshot ? null : readError;
   const historyStart = historyBounds?.start;
   const historyEnd = historyBounds?.end;
 
@@ -904,14 +905,11 @@ const PingOverview = memo(() => {
             />
           </div>
         )}
-        {dataError && !hasSnapshot && (
+        {dataError && (
           <div className="absolute inset-0 flex items-center justify-center purcarte-blur rounded-lg z-10">
             <p className="text-red-500">{dataError}</p>
           </div>
         )}
-        {hasSnapshot && (stale || dataError) && <p role="status" className="px-4 pt-2 text-sm">
-          {t("displayPrefs.stale")} {dataError}
-        </p>}
         <CardHeader>
           <div className="flex justify-between items-center flex-wrap">
             <div className="flex gap-4 flex-wrap">

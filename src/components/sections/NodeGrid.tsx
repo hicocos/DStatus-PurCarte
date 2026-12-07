@@ -3,8 +3,6 @@ import { formatPercent } from "@/utils/formatHelper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   formatBytes,
-  formatUptime,
-  formatLastSeen,
   getOSImage,
 } from "@/utils";
 import type { NodeData } from "@/types/node";
@@ -14,7 +12,7 @@ import Flag from "./Flag";
 import { Tag } from "../ui/tag";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { ProgressBar } from "../ui/progress-bar";
-import { PeriodTraffic } from "./PeriodTraffic";
+import { NodeCardLoad, NodeCardNetwork, NodeCardTimes } from "./NodeCardMetrics";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
 import { NodeDisplayContainer, type ShowNodeDetails } from "./NodeDisplay";
@@ -35,7 +33,6 @@ export const NodeGridContainer = ({
     containerSelector: '[data-view-type="grid"]',
     cardSelector: '[data-card-type="grid"]',
     tagsSelector: '[data-section="tags"]',
-    trafficSelector: '[data-section="traffic"]',
     enabled: true,
   });
 
@@ -69,7 +66,6 @@ export const NodeGrid = memo(function NodeGrid({
 }: NodeGridProps) {
   const {
     stats,
-    isOnline,
     isConfirmedOffline,
     tagList,
     cpuUsage,
@@ -110,13 +106,8 @@ export const NodeGrid = memo(function NodeGrid({
           <Info className="h-5 w-5" />
         </button>}
       </CardHeader>
-      <CardContent className="flex-grow space-y-3 text-sm text-nowrap">
-        <div className="flex flex-wrap gap-1 mb-2" data-section="tags">
-          <Tag
-            tags={tagList}
-          />
-        </div>
-        <div className="border-t border-(--gray-a4) my-2"></div>
+      <CardContent className="grid content-start gap-2 text-sm tabular-nums">
+        {tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
         {isShowHWBarInCard && isShowValueUnderProgressBar && (
           <div className="flex items-center justify-around whitespace-nowrap">
             <div className="flex items-center gap-1">
@@ -135,7 +126,7 @@ export const NodeGrid = memo(function NodeGrid({
             </div>
           </div>
         )}
-        <div className={`${isShowValueUnderProgressBar ? "mb-1" : ""}`}>
+        <div className="min-w-0">
           <div className="flex items-center justify-between">
             <span>{t("node.cpu")}</span>
             <div className="w-3/4 flex items-center gap-2">
@@ -151,7 +142,7 @@ export const NodeGrid = memo(function NodeGrid({
             </div>
           )}
         </div>
-        <div className={`${isShowValueUnderProgressBar ? "mb-1" : ""}`}>
+        <div className="min-w-0">
           <div className="flex items-center justify-between">
             <span>{t("node.mem")}</span>
             <div className="w-3/4 flex items-center gap-2">
@@ -173,7 +164,7 @@ export const NodeGrid = memo(function NodeGrid({
           )}
         </div>
         {enableSwap && (
-          <div className={`${isShowValueUnderProgressBar ? "mb-1" : ""}`}>
+          <div className="min-w-0">
             <div className="flex items-center justify-between">
               <span>{t("node.swap")}</span>
               <div className="w-3/4 flex items-center gap-2">
@@ -203,7 +194,7 @@ export const NodeGrid = memo(function NodeGrid({
             )}
           </div>
         )}
-        <div className={`${isShowValueUnderProgressBar ? "mb-1" : ""}`}>
+        <div className="min-w-0">
           <div className="flex items-center justify-between">
             <span>{t("node.disk")}</span>
             <div className="w-3/4 flex items-center gap-2">
@@ -224,80 +215,9 @@ export const NodeGrid = memo(function NodeGrid({
             </div>
           )}
         </div>
-        <div className="border-t border-(--gray-a4) my-2"></div>
-        <div data-section="traffic">
-          <div className="flex justify-between text-xs">
-            <span>{t("node.network")}</span>
-            <div>
-              <span>
-                {t("node.uploadPrefix")}{" "}
-                {stats
-                  ? formatBytes(stats.net_out, true)
-                  : t("node.notAvailable")}
-              </span>
-              <span className="ml-2">
-                {t("node.downloadPrefix")}{" "}
-                {stats ? formatBytes(stats.net_in, true) : t("node.notAvailable")}
-              </span>
-            </div>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs">
-            <span>{t("node.sinceBoot")}</span>
-            <span className="flex flex-wrap gap-x-2 tabular-nums">
-              <span>{t("node.uploadPrefix")} {formatBytes(stats?.net_total_up ?? NaN)}</span>
-              <span>{t("node.downloadPrefix")} {formatBytes(stats?.net_total_down ?? NaN)}</span>
-            </span>
-          </div>
-          {node.traffic && (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span>{t("node.periodTraffic")}</span>
-              <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
-            </div>
-          )}
-        </div>
-        <div className="flex justify-between text-xs">
-          <span>{t("node.load")}</span>
-          <span>{load}</span>
-        </div>
-        {(() => {
-          const showExpiry = gridExpiredAtDisplay === "show" ||
-            (gridExpiredAtDisplay === "hideUnset" && expired_at !== t("node.notSet"));
-          const showUptime = gridUptimeDisplay === "show" ||
-            (gridUptimeDisplay === "hideUnset" && (isOnline ? Number.isFinite(stats?.uptime) : stats?.time));
-          if (!showExpiry && !showUptime) return null;
-          return (
-            <div className="flex justify-between text-xs">
-              {showExpiry && (
-                <div className="flex justify-start w-full">
-                  <span className="mr-1">{t("node.expiredAt")}</span>
-                  <span>{expired_at}</span>
-                </div>
-              )}
-              {showExpiry && showUptime && (
-                <div className="border-l border-(--gray-a4) mx-2"></div>
-              )}
-              {showUptime && (
-                <div className={`flex w-full ${showExpiry ? "justify-end" : "justify-start"}`}>
-                  <span>
-                    {isOnline && stats ? (
-                      <>
-                        <span className="mr-1">{t("node.uptime")}</span>
-                        <span>{formatUptime(stats.uptime, t)}</span>
-                      </>
-                    ) : stats?.time ? (
-                      <>
-                        <span className="mr-1">{t("node.lastSeen")}</span>
-                        <span>{formatLastSeen(stats.time, t)}</span>
-                      </>
-                    ) : (
-                      t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        })()}
+        <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />
+        <NodeCardLoad load={load} />
+        <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={gridExpiredAtDisplay} uptimeMode={gridUptimeDisplay} />
       </CardContent>
     </Card>
   );

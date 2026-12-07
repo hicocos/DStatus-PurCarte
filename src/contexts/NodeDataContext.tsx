@@ -37,8 +37,7 @@ function useNodesInternal() {
   const error = resource.availability !== "ok"
     ? sdk.format.availability(resource.availability).text
     : resource.error ? sdk.format.error(resource.error).text : null;
-  const stale = Boolean(resource.data) && resource.freshness === "stale";
-  return { nodes, liveData, loading, error, stale, refreshNodes, groups };
+  return { nodes, liveData, loading, error, refreshNodes, groups };
 }
 
 export type NodeDataContextType = ReturnType<typeof useNodesInternal>;

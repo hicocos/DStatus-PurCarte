@@ -1,21 +1,18 @@
 import { memo } from "react";
 import { formatPercent } from "@/utils/formatHelper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatBytes, formatUptime, formatLastSeen, getOSImage } from "@/utils";
+import { getOSImage } from "@/utils";
 import type { NodeData } from "@/types/node";
 
 import {
   CpuIcon,
   MemoryStickIcon,
   HardDriveIcon,
-  ZapIcon,
-  ArrowUpDownIcon,
-  GaugeIcon,
   Info,
 } from "lucide-react";
 import Flag from "./Flag";
 import { Tag } from "../ui/tag";
-import { PeriodTraffic } from "./PeriodTraffic";
+import { NodeCardLoad, NodeCardNetwork, NodeCardTimes } from "./NodeCardMetrics";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { useLocale } from "@/config/hooks";
 import { NodeDisplayContainer, type ShowNodeDetails } from "./NodeDisplay";
@@ -55,7 +52,6 @@ interface NodeCompactProps {
 export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: NodeCompactProps) {
   const {
     stats,
-    isOnline,
     isConfirmedOffline,
     tagList,
     cpuUsage,
@@ -95,14 +91,9 @@ export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: No
           <Info className="size-4" />
         </button>}
       </CardHeader>
-      <CardContent className="flex-grow space-y-1 text-xs flex-shrink-0">
-        <div className="flex flex-wrap gap-1" data-section="tags">
-          <Tag
-            tags={tagList}
-          />
-        </div>
-        <div className="border-t border-(--gray-a4) my-1"></div>
-        <div className="flex items-center justify-between">
+      <CardContent className="grid content-start gap-2 text-xs tabular-nums">
+        {tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <CpuIcon className="size-4 text-blue-600" />
             <span>{formatPercent(cpuUsage)}</span>
@@ -115,87 +106,10 @@ export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: No
             <HardDriveIcon className="size-4 text-red-600" />
             <span>{formatPercent(diskUsage)}</span>
           </div>
-          <div className="flex items-center gap-1">
-            <ZapIcon className="size-4 text-yellow-600" />
-            <span>{load}</span>
-          </div>
         </div>
-        <div className="flex grid grid-cols-2">
-          <div className="flex items-center col-span-1" title={t("node.network")}>
-            <GaugeIcon className="size-5 text-(--accent-11) mr-2" />
-            <div>
-              <div>
-                {t("node.uploadPrefix")}{" "}
-                {stats
-                  ? formatBytes(stats.net_out, true)
-                  : t("node.notAvailable")}
-              </div>
-              <div>
-                {t("node.downloadPrefix")}{" "}
-                {stats
-                  ? formatBytes(stats.net_in, true)
-                  : t("node.notAvailable")}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center col-span-1" title={t("node.sinceBoot")}>
-            <ArrowUpDownIcon className="size-5 text-(--accent-11) mr-2" />
-            <div>
-              <div>
-                {t("node.uploadPrefix")}{" "}
-                {stats
-                  ? formatBytes(stats.net_total_up)
-                  : t("node.notAvailable")}
-              </div>
-              <div>
-                {t("node.downloadPrefix")}{" "}
-                {stats
-                  ? formatBytes(stats.net_total_down)
-                  : t("node.notAvailable")}
-              </div>
-            </div>
-          </div>
-        </div>
-        {node.traffic && (
-          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-(--gray-a4) pt-1">
-            <span>{t("node.periodTraffic")}</span>
-            <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
-          </div>
-        )}
-        {(() => {
-          const showExpiry = compactExpiredAtDisplay === "show" ||
-            (compactExpiredAtDisplay === "hideUnset" && expired_at !== t("node.notSet"));
-          const showUptime = compactUptimeDisplay === "show" ||
-            (compactUptimeDisplay === "hideUnset" && (isOnline ? Number.isFinite(stats?.uptime) : stats?.time));
-          if (!showExpiry && !showUptime) return null;
-          return (
-            <div className={`flex grid ${showExpiry && showUptime ? "grid-cols-2" : "grid-cols-1"}`}>
-              {showExpiry && (
-                <span className="col-span-1">
-                  <span className="mr-1">{t("node.expiredAt")}</span>
-                  <span>{expired_at}</span>
-                </span>
-              )}
-              {showUptime && (
-                <span className="col-span-1">
-                  {isOnline && stats ? (
-                    <>
-                      <span className="mr-1">{t("node.uptime")}</span>
-                      <span>{formatUptime(stats.uptime, t)}</span>
-                    </>
-                  ) : stats?.time ? (
-                    <>
-                      <span className="mr-1">{t("node.lastSeen")}</span>
-                      <span>{formatLastSeen(stats.time, t)}</span>
-                    </>
-                  ) : (
-                    t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
-                  )}
-                </span>
-              )}
-            </div>
-          );
-        })()}
+        <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />
+        <NodeCardLoad load={load} />
+        <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={compactExpiredAtDisplay} uptimeMode={compactUptimeDisplay} />
       </CardContent>
     </Card>
   );

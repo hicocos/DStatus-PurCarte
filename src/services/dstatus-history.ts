@@ -29,14 +29,13 @@ export function pingPreviewRange(hours: number, available: NetworkQualityRange[]
 }
 
 export function readResource<T>(resource: Resource<T> | undefined) {
-  if (!resource) return { data: null, error: null, loading: false, stale: false };
+  if (!resource) return { data: null, error: null, loading: false };
   const ds = window.DStatusTheme;
   const error = resource.availability !== "ok"
     ? ds.format.availability(resource.availability).text
     : resource.error ? ds.format.error(resource.error).text : null;
   return {
     data: resource.availability === "ok" ? resource.data : null,
-    stale: resource.availability === "ok" && resource.data !== null && resource.freshness === "stale",
     loading: !error && !resource.data && resource.phase === "loading",
     error,
   };
@@ -119,7 +118,7 @@ export function useFleetPing(range: NetworkQualityRange | undefined) {
   const all = useMemo(() => aligned && board.data && slots.data
     ? fleetPing(board.data, slots.data) : new Map<string, PingHistoryResponse>(), [aligned, board.data, slots.data]);
   const tasks = useMemo(() => board.data?.targets.map(metadata) ?? [], [board.data]);
-  return { all, tasks, hasSnapshot: aligned, stale: board.stale || slots.stale, bounds: bounds(board.data), loading: board.loading || slots.loading,
+  return { all, tasks, hasSnapshot: aligned, bounds: bounds(board.data), loading: board.loading || slots.loading,
     error: board.error || slots.error };
 }
 

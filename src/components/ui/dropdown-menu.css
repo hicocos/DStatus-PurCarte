@@ -1,3 +1,11 @@
+.radix-themes .pc-dropdown {
+  color: var(--pc-sheet-text);
+  background-image: var(--pc-sheet-bg);
+  border: 1px solid var(--pc-sheet-border);
+  border-radius: 12px;
+  box-shadow: var(--pc-sheet-shadow);
+}
+
 @keyframes slideDownAndFade {
   from {
     opacity: 0;

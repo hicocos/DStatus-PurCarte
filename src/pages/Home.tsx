@@ -48,7 +48,7 @@ const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const { viewMode, statusCardsVisibility, setStatusCardsVisibility } =
     useTheme();
-  const { nodes, loading, error, stale, refreshNodes } = useNodeData();
+  const { nodes, loading, error, refreshNodes } = useNodeData();
   const {
     enableGroupedBar,
     enableStatsBar,
@@ -107,7 +107,6 @@ const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="fade-in my-4">
-      {stale && <p role="status" className="mb-2 text-sm text-secondary-foreground">{t("homePage.lastKnown")}</p>}
       {enableStatsBar && (!isShowStatsInHeader || isMobile) && (
         <StatsBar
           displayOptions={statusCardsVisibility}

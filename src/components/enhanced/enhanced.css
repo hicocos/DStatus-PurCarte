@@ -1091,17 +1091,17 @@
   max-width: calc(100vw - 1rem);
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--gray-a5);
+  border: 1px solid var(--pc-sheet-border);
   border-radius: 16px;
-  color: var(--gray-12);
-  background: var(--color-panel-solid);
-  box-shadow: 0 8px 24px var(--gray-a4);
+  color: var(--pc-sheet-text);
+  background: var(--pc-sheet-bg);
+  box-shadow: var(--pc-sheet-shadow);
 }
 #earth-modal-content[open] {
   display: flex;
   flex-direction: column;
 }
-#earth-modal-content::backdrop { background: rgb(0 0 0 / .5); }
+#earth-modal-content::backdrop { background: rgb(23 28 47 / 48%); }
 #earth-render-area {
   position: relative;
   flex: 1;

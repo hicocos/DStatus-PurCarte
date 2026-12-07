@@ -5,7 +5,7 @@ import { useLocale } from "@/config/hooks";
 import { useTheme } from "@/hooks/useTheme";
 import Instance from "@/pages/instance/Instance";
 import { NodePingPreview } from "./NodePingPreview";
-import { X } from "lucide-react";
+import { Server, X } from "lucide-react";
 
 interface NodeDetailModalProps {
   node: NodeData;
@@ -17,6 +17,8 @@ const NodeDetailModal = ({ node, opener, onClose }: NodeDetailModalProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedOutside = useRef(false);
   const titleId = useId();
+  const region = node.regionBadge;
+  const country = region?.kind === "country" ? region.code : null;
   const { appearance } = useTheme();
   const { enableInstanceDetail, enablePingChart } = useAppConfig();
   const { t } = useLocale();
@@ -39,18 +41,21 @@ const NodeDetailModal = ({ node, opener, onClose }: NodeDetailModalProps) => {
         pressedOutside.current = false;
       }}>
       <div className="node-detail-panel">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-(--gray-a5) px-4 py-2">
-          <h2 id={titleId} className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere line-clamp-2">
+        <header className="node-detail-header">
+          <span className="node-detail-symbol" title={country && region ? window.DStatusTheme.format.region(region).text : undefined}>
+            {country ? country.toUpperCase() : <Server aria-hidden size={20} />}
+          </span>
+          <h2 id={titleId} title={node.name}>
             {t("node.details", { name: node.name })}
           </h2>
           <button type="button" onClick={onClose} aria-label={t("close")}
-            className="theme-button-ghost grid size-11 shrink-0 place-items-center rounded-lg">
+            className="node-detail-close">
             <X aria-hidden className="size-5" />
           </button>
         </header>
-        <div className="node-detail-scroll min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
-          <div className="space-y-4 @container">
-            {enableInstanceDetail && <Instance node={node} />}
+        <div className="node-detail-scroll">
+          <div className="space-y-5 @container">
+            {enableInstanceDetail && <Instance node={node} embedded />}
             {enablePingChart && <NodePingPreview node={node} />}
             {!enableInstanceDetail && !enablePingChart && <p>{t("homePage.noDetailsAvailable")}</p>}
           </div>
