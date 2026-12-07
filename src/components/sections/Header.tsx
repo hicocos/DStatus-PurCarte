@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Search,
-  SlidersHorizontal,
+  X,
   Grid3X3,
   Table2,
   Rows3,
@@ -16,7 +16,7 @@ import {
   DollarSign,
   Globe,
 } from "lucide-react";
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAppConfig } from "@/config";
 import { useTheme } from "@/hooks/useTheme";
@@ -26,9 +26,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  MobileMenuSection,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/config/hooks";
@@ -46,9 +46,6 @@ interface HeaderProps extends Partial<StatsBarProps> {
   setSearchTerm?: (term: string) => void;
   setIsSettingsOpen?: (isOpen: boolean) => void;
   isSettingsOpen?: boolean;
-  enableAdvancedSearch?: boolean;
-  isAdvancedSearchActive?: boolean;
-  onOpenAdvancedSearch?: () => void;
 }
 
 const ViewModeIcons = {
@@ -64,54 +61,56 @@ const ThemeIcons = {
 };
 
 const ViewMenuItems = ({
-  setViewMode,
+  viewMode, setViewMode,
 }: {
+  viewMode: "grid" | "compact" | "table";
   setViewMode: (mode: "grid" | "compact" | "table") => void;
 }) => {
   const { t } = useLocale();
   return (
-    <>
-      <DropdownMenuItem onClick={() => setViewMode("grid")}>
+    <DropdownMenuRadioGroup value={viewMode} onValueChange={mode => setViewMode(mode as typeof viewMode)}>
+      <DropdownMenuRadioItem value="grid">
         <Grid3X3 className="size-4 mr-2 text-primary" />
         <span>{t("header.grid")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setViewMode("compact")}>
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="compact">
         <Rows3 className="size-4 mr-2 text-primary" />
         <span>{t("header.compact")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setViewMode("table")}>
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="table">
         <Table2 className="size-4 mr-2 text-primary" />
         <span>{t("header.table")}</span>
-      </DropdownMenuItem>
-    </>
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
   );
 };
 
 const ThemeMenuItems = ({
-  setAppearance,
+  rawAppearance, setAppearance,
 }: {
+  rawAppearance: "light" | "dark" | "system";
   setAppearance: (appearance: "light" | "dark" | "system") => void;
 }) => {
   const { t } = useLocale();
   return (
-    <>
-      <DropdownMenuItem onClick={() => setAppearance("light")}>
+    <DropdownMenuRadioGroup value={rawAppearance} onValueChange={mode => setAppearance(mode as typeof rawAppearance)}>
+      <DropdownMenuRadioItem value="light">
         <Sun className="size-4 mr-2 text-primary" />
         <span>{t("header.lightMode")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setAppearance("dark")}>
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">
         <Moon className="size-4 mr-2 text-primary" />
         <span>{t("header.darkMode")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setAppearance("system")}>
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="system">
         <SunMoon className="size-4 mr-2 text-primary" />
         <span>{t("header.systemMode")}</span>
-      </DropdownMenuItem>
-    </>
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
   );
 };
 
-const ViewModeSwitcher = ({ isMobile }: { isMobile?: boolean }) => {
+const ViewModeSwitcher = () => {
   const { viewMode, setViewMode } = useTheme();
   const { t } = useLocale();
   const { enableViewModeSwitcher } = useAppConfig();
@@ -119,31 +118,17 @@ const ViewModeSwitcher = ({ isMobile }: { isMobile?: boolean }) => {
 
   if (!enableViewModeSwitcher) return null;
 
-  if (isMobile) {
-    return (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <Icon className="size-4 mr-2 text-primary" />
-          <span>{t("header.toggleView")}</span>
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="purcarte-blur border-(--gray-a5) rounded-xl">
-          <ViewMenuItems setViewMode={setViewMode} />
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-    );
-  }
-
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" className="size-11" aria-label={t("header.toggleView")} title={t("header.toggleView")}>
           <Icon className="size-5 text-primary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         className="purcarte-blur mt-[.5rem] border-(--gray-a5) rounded-xl">
-        <ViewMenuItems setViewMode={setViewMode} />
+        <ViewMenuItems viewMode={viewMode} setViewMode={setViewMode} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -159,29 +144,23 @@ const ThemeSwitcher = ({ isMobile }: { isMobile?: boolean }) => {
 
   if (isMobile) {
     return (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <Icon className="size-4 mr-2 text-primary" />
-          <span>{t("header.toggleTheme")}</span>
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="purcarte-blur border-(--gray-a5) rounded-xl">
-          <ThemeMenuItems setAppearance={setAppearance} />
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
+      <MobileMenuSection label={t("header.toggleTheme")} icon={<Icon className="size-4" />}>
+        <ThemeMenuItems rawAppearance={rawAppearance} setAppearance={setAppearance} />
+      </MobileMenuSection>
     );
   }
 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" aria-label={t("header.toggleTheme")} title={t("header.toggleTheme")}>
           <Icon className="size-5 text-primary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         className="purcarte-blur mt-[.5rem] border-(--gray-a5) rounded-xl">
-        <ThemeMenuItems setAppearance={setAppearance} />
+        <ThemeMenuItems rawAppearance={rawAppearance} setAppearance={setAppearance} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -230,7 +209,7 @@ const AdminButton = ({ isMobile }: { isMobile?: boolean }) => {
 
   return (
     <a href={window.DStatusTheme.config.viewer.loginHref} target="_blank" rel="noopener noreferrer">
-      <Button variant="ghost" size="icon">
+      <Button variant="ghost" size="icon" aria-label={t("header.admin")}>
         <CircleUserIcon className="size-5 text-primary" />
       </Button>
     </a>
@@ -257,7 +236,7 @@ const FinanceWidgetButton = ({ isMobile }: { isMobile?: boolean }) => {
   }
 
   return (
-    <Button variant="ghost" size="icon" onClick={handleClick}>
+    <Button aria-label={t("header.financeWidget")} title={t("header.financeWidget")} variant="ghost" size="icon" onClick={handleClick}>
       <DollarSign className="size-5 text-primary" />
     </Button>
   );
@@ -283,7 +262,7 @@ const EarthGlobeButton = ({ isMobile }: { isMobile?: boolean }) => {
   }
 
   return (
-    <Button variant="ghost" size="icon" onClick={handleClick}>
+    <Button aria-label={t("header.earthGlobe")} title={t("header.earthGlobe")} variant="ghost" size="icon" onClick={handleClick}>
       <Globe className="size-5 text-primary" />
     </Button>
   );
@@ -306,128 +285,9 @@ const PingOverviewButton = ({ isMobile }: { isMobile?: boolean }) => {
   }
 
   return (
-    <Button variant="ghost" size="icon" onClick={() => navigate("/network-quality")}>
+    <Button aria-label={t("pingOverview.entry")} title={t("pingOverview.entry")} variant="ghost" size="icon" onClick={() => navigate("/network-quality")}>
       <Activity className="size-5 text-primary" />
     </Button>
-  );
-};
-
-const SearchBar = ({
-  isMobile,
-  searchTerm,
-  setSearchTerm,
-  enableAdvancedSearch,
-  isAdvancedSearchActive,
-  onOpenAdvancedSearch,
-}: {
-  isMobile?: boolean;
-  searchTerm: string;
-  setSearchTerm: (term: string) => void;
-  enableAdvancedSearch?: boolean;
-  isAdvancedSearchActive?: boolean;
-  onOpenAdvancedSearch?: () => void;
-}) => {
-  const { t } = useLocale();
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const { enableSearchButton } = useAppConfig();
-
-  if (!enableSearchButton || searchTerm === undefined || !setSearchTerm) {
-    return null;
-  }
-
-  if (isMobile) {
-    return (
-      <>
-        {/* 高级搜索启用时隐藏普通搜索，两者互斥 */}
-        {enableAdvancedSearch && onOpenAdvancedSearch ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative group"
-            onClick={onOpenAdvancedSearch}
-          >
-            <SlidersHorizontal className="size-5 text-primary" />
-            {isAdvancedSearchActive && (
-              <span className="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-(--accent-indicator) transform -translate-x-1/2"></span>
-            )}
-          </Button>
-        ) : (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative group">
-                <Search className="size-5 text-primary" />
-                {searchTerm && (
-                  <span className="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-(--accent-indicator) transform -translate-x-1/2"></span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="purcarte-blur border-(--gray-a5) rounded-xl w-[90vw] translate-x-[5vw] mt-[.5rem] max-w-screen-2xl">
-              <div className="p-2">
-                <Input
-                  type="search"
-                  placeholder={t("search.placeholder")}
-                  className="w-full"
-                  value={searchTerm}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setSearchTerm(e.target.value)
-                  }
-                />
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <>
-      {/* 高级搜索启用时隐藏普通搜索，两者互斥 */}
-      {enableAdvancedSearch && onOpenAdvancedSearch ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative group"
-          onClick={onOpenAdvancedSearch}
-        >
-          <SlidersHorizontal className="size-5 text-primary" />
-          {isAdvancedSearchActive && (
-            <span className="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-(--accent-indicator) transform -translate-x-1/2"></span>
-          )}
-        </Button>
-      ) : (
-        <>
-          <div
-            className={`flex items-center transition-all duration-300 ease-in-out overflow-hidden transform ${
-              isSearchOpen ? "w-48 opacity-100" : "w-0 opacity-0"
-            }`}>
-            <Input
-              type="search"
-              placeholder={t("search.placeholder")}
-              className={`transition-all duration-300 ease-in-out ${
-                !isSearchOpen && "invisible"
-              }`}
-              value={searchTerm}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setSearchTerm(e.target.value)
-              }
-            />
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative group"
-            onClick={() => setIsSearchOpen(!isSearchOpen)}>
-            <Search className="size-5 text-primary" />
-            {searchTerm && (
-              <span className="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-(--accent-indicator) transform -translate-x-1/2"></span>
-            )}
-          </Button>
-        </>
-      )}
-    </>
   );
 };
 
@@ -438,10 +298,8 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
     setSearchTerm,
     setIsSettingsOpen,
     isSettingsOpen,
-    enableAdvancedSearch,
-    isAdvancedSearchActive,
-    onOpenAdvancedSearch,
   } = props;
+  const { t } = useLocale();
   const location = useLocation();
   const isInstancePage = location.pathname.startsWith("/node/");
   const isPingOverviewPage = location.pathname === "/network-quality";
@@ -449,6 +307,7 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
   const {
     selectedHeaderStyle,
     enableTitle,
+    enableSearchButton,
     titleText,
     enableLogo,
     logoUrl,
@@ -457,6 +316,17 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
     isShowConfigEditButtonInLogined,
   } = useAppConfig();
   const isMobile = useIsMobile();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const showSearch = !isSubPage && enableSearchButton && typeof setSearchTerm === "function";
+  const closeSearch = () => {
+    setSearchOpen(false);
+    searchButton.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (showSearch && searchOpen) inputRef.current?.focus({ preventScroll: true });
+  }, [searchOpen, showSearch]);
 
   useEffect(() => {
     if (titleText) {
@@ -474,14 +344,14 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
       style={{
         right: isSettingsOpen && !isMobile ? "var(--setting-width)" : "0",
       }}>
-      <Card className="rounded-none w-full flex items-center justify-center">
-        <div className="w-(--main-width) max-w-screen-2xl py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center theme-text-shadow text-accent-foreground">
-            <a href={window.DStatusTheme.config.navigation.logoHref || window.DStatusTheme.router.href("home")} className="flex items-center gap-2 text-2xl font-bold">
+      <Card className="rounded-none w-full flex flex-col items-center justify-center">
+        <div className="w-[calc(100%-1.5rem)] md:w-(--main-width) max-w-screen-2xl py-2 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center theme-text-shadow text-accent-foreground">
+            <a href={window.DStatusTheme.config.navigation.logoHref || window.DStatusTheme.router.href("home")} className="flex min-w-0 items-center gap-2 text-2xl font-bold">
               {enableLogo && logoUrl && (
                 <img src={logoUrl} alt="logo" className={logoShape === "original" ? "h-8 w-auto object-contain" : "h-8 w-8 rounded-full object-cover"} />
               )}
-              {enableTitle && <span>{titleText}</span>}
+              {enableTitle && <span className="truncate">{titleText}</span>}
             </a>
           </div>
 
@@ -494,33 +364,30 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
               </div>
             )}
 
-          <div className="flex shrink-0 items-center space-x-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {showSearch && (
+              <button ref={searchButton} type="button" className="theme-button-ghost relative grid size-11 place-items-center rounded-md"
+                aria-label={t("search._")} title={t("search._")} aria-expanded={searchOpen} aria-controls={searchOpen ? "node-search" : undefined}
+                onClick={() => setSearchOpen(open => !open)}>
+                <Search className="size-5 text-primary" />
+                {searchTerm?.trim() && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-(--accent-indicator)" />}
+              </button>
+            )}
+            {!isSubPage && <ViewModeSwitcher />}
             {isMobile ? (
               <>
-                {!isSubPage && (
-                  <SearchBar
-                    isMobile
-                    searchTerm={searchTerm!}
-                    setSearchTerm={setSearchTerm!}
-                    enableAdvancedSearch={enableAdvancedSearch}
-                    isAdvancedSearchActive={isAdvancedSearchActive}
-                    onOpenAdvancedSearch={onOpenAdvancedSearch}
-                  />
-                )}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="relative group">
-                      <Menu className="size-5 text-primary transition-transform duration-300 group-data-[state=open]:rotate-180" />
-                      <span className="absolute top-0 right-0 w-1.5 h-1.5 rounded-full bg-(--accent-indicator) transform -translate-x-1/2 scale-0 transition-transform duration-300 group-data-[state=open]:scale-100"></span>
+                      className="size-11" aria-label={t("displayPrefs.navigation")}>
+                      <Menu className="size-5 text-primary" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
                     className="purcarte-blur mt-[.5rem] border-(--gray-a5) rounded-xl">
-                    {!isSubPage && <ViewModeSwitcher isMobile />}
                     <SiteLinks mobile />
                     <FinanceWidgetButton isMobile />
                     <EarthGlobeButton isMobile />
@@ -533,18 +400,6 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
               </>
             ) : (
               <>
-                {!isSubPage && (
-                  <>
-                    <SearchBar
-                      searchTerm={searchTerm!}
-                      setSearchTerm={setSearchTerm!}
-                      enableAdvancedSearch={enableAdvancedSearch}
-                      isAdvancedSearchActive={isAdvancedSearchActive}
-                      onOpenAdvancedSearch={onOpenAdvancedSearch}
-                    />
-                    <ViewModeSwitcher />
-                  </>
-                )}
                 <SiteLinks />
                 <FinanceWidgetButton />
                 <EarthGlobeButton />
@@ -562,6 +417,23 @@ export const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
               )}
           </div>
         </div>
+        {showSearch && searchOpen && (
+          <form role="search" id="node-search" className="w-(--main-width) max-w-screen-2xl pb-2"
+            onSubmit={event => { event.preventDefault(); closeSearch(); }}
+            onKeyDown={event => {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); closeSearch(); }
+            }}>
+            <div className="mx-auto flex max-w-2xl items-center rounded-lg border border-(--gray-a7) bg-(--color-panel-solid) px-1 focus-within:border-(--accent-9)">
+              <Search aria-hidden className="ml-2 size-4 shrink-0 text-(--gray-11)" />
+              <Input ref={inputRef} type="text" inputMode="search" enterKeyHint="done" autoComplete="off"
+                aria-label={t("search.placeholder")} placeholder={t("search.placeholder")}
+                className="h-11 min-w-0 bg-transparent text-base text-(--gray-12)"
+                value={searchTerm ?? ""} onChange={event => setSearchTerm(event.target.value)} />
+              {searchTerm && <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("search.clear")}
+                onClick={() => { setSearchTerm(""); inputRef.current?.focus(); }}><X className="size-4" /></Button>}
+            </div>
+          </form>
+        )}
       </Card>
     </header>
   );

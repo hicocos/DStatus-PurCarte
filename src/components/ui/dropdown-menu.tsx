@@ -5,13 +5,14 @@ import { Theme } from "@radix-ui/themes";
 import { DotFilledIcon } from "@radix-ui/react-icons";
 
 import { cn } from "@/utils";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
+const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 
@@ -95,6 +96,19 @@ const DropdownMenuItem = React.forwardRef<
   />
 ));
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
+
+function MobileMenuSection({ label, icon, children }: {
+  label: string; icon: React.ReactNode; children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return <>
+    <DropdownMenuItem aria-expanded={open} onSelect={event => { event.preventDefault(); setOpen(value => !value); }}>
+      {icon}<span className="ml-2">{label}</span>
+      <ChevronDown className={cn("ml-auto size-4", open && "rotate-180")} />
+    </DropdownMenuItem>
+    {open && <DropdownMenuGroup aria-label={label} className="ml-3 border-l border-(--gray-a5) pl-1">{children}</DropdownMenuGroup>}
+  </>;
+}
 
 const DropdownMenuCheckboxItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.CheckboxItem>,
@@ -189,11 +203,13 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
+  DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuGroup,
+  MobileMenuSection,
   DropdownMenuPortal,
   DropdownMenuSub,
   DropdownMenuSubContent,

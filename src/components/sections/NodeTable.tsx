@@ -13,10 +13,9 @@ import { Tag } from "../ui/tag";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { CircleProgress } from "../ui/progress-circle";
 import { ProgressBar } from "../ui/progress-bar";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Instance from "@/pages/instance/Instance";
-import PingChart from "@/pages/instance/PingChart";
-import { pingPreviewRange } from "@/services/dstatus-history";
+import { NodePingPreview } from "./NodePingPreview";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
 import { Card } from "../ui/card";
@@ -82,12 +81,7 @@ const NodeTableRow = ({
   selectTrafficProgressStyle,
 }: NodeTableRowProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [shouldRenderChart, setShouldRenderChart] = useState(false);
   const showDetails = isOpen && node.detailAvailability === "ok";
-
-  useEffect(() => {
-    if (showDetails) setShouldRenderChart(true);
-  }, [showDetails]);
 
   const {
     stats,
@@ -105,7 +99,7 @@ const NodeTableRow = ({
     trafficLimitInfinite,
   } = useNodeCommons(node);
   const gridCols = enableSwap ? "grid-cols-9" : "grid-cols-8";
-  const { pingChartTimeInPreview, enableInstanceDetail, enablePingChart, tableExpiredAtDisplay, tableUptimeDisplay } =
+  const { enableInstanceDetail, enablePingChart, tableExpiredAtDisplay, tableUptimeDisplay } =
     useAppConfig();
   const { t } = useLocale();
 
@@ -117,14 +111,16 @@ const NodeTableRow = ({
           : ""
       }>
       <div
-        onClick={() => node.detailAvailability === "ok" && setIsOpen(!isOpen)}
-        className={`grid ${gridCols} text-center gap-4 p-2 text-nowrap items-center text-primary transition-colors duration-200 cursor-pointer`}>
+        onClick={() => node.detailAvailability === "ok" && setIsOpen(open => !open)}
+        className={`grid ${gridCols} text-center gap-4 p-2 text-nowrap items-center text-primary transition-colors duration-200 ${node.detailAvailability === "ok" ? "cursor-pointer" : ""}`}>
         <div className="col-span-2 flex items-center text-left min-w-0">
-          <ChevronRight
-            className={`transition-transform size-5 duration-300 flex-shrink-0 ${
-              showDetails ? "rotate-90" : ""
-            }`}
-          />
+          {node.detailAvailability === "ok" && (
+            <button type="button" aria-label={t("node.details", { name: node.name })} aria-expanded={showDetails}
+              className="theme-button-ghost grid size-10 shrink-0 place-items-center rounded-lg"
+              onClick={event => { event.stopPropagation(); setIsOpen(open => !open); }}>
+              <ChevronRight className={cn("size-5 transition-transform", showDetails && "rotate-90")} />
+            </button>
+          )}
           <Flag flag={node.region} />
           <div className="ml-2 w-[85%] space-y-1 min-w-0">
             <a
@@ -153,7 +149,7 @@ const NodeTableRow = ({
               const text = parts.length > 0
                 ? parts.join(" | ")
                 : (!isOnline || !stats) && (showExpiry || showUptime)
-                  ? t("node.offline")
+                  ? t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
                   : null;
               if (!text) return null;
               return (
@@ -231,7 +227,7 @@ const NodeTableRow = ({
               </div>
             ) : (
               <div className="ml-1 w-full item-center justify-center">
-                {t("node.off")}
+                {t(node.swap_total === 0 ? "node.off" : "node.notAvailable")}
               </div>
             )}
           </div>
@@ -355,32 +351,20 @@ const NodeTableRow = ({
           ))}
         </div>
       </div>
-      <div
-        className={`transition-all duration-300 ease-in-out ${
-          showDetails
-            ? "max-h-[1000px] opacity-100"
-            : "max-h-0 opacity-0 overflow-hidden"
-        }`}
-        onTransitionEnd={() => {
-          if (!showDetails) {
-            setShouldRenderChart(false);
-          }
-        }}>
+      {showDetails && (
         <div
           className={cn(
             "grid gap-4 p-2",
             enablePingChart ? "grid-cols-3" : ""
           )}>
-          {node.detailAvailability === "ok" && shouldRenderChart && enableInstanceDetail && (
+          {enableInstanceDetail && (
             <div className="col-span-1 @container">
               <Instance node={node} />
             </div>
           )}
           {enablePingChart && (
             <div className={enableInstanceDetail ? "col-span-2" : "col-span-3"}>
-              {node.detailAvailability === "ok" && shouldRenderChart && (
-                <PingChart node={node} range={pingPreviewRange(pingChartTimeInPreview)} />
-              )}
+              <NodePingPreview node={node} />
             </div>
           )}
           {!enableInstanceDetail && !enablePingChart && (
@@ -389,7 +373,7 @@ const NodeTableRow = ({
             </div>
           )}
         </div>
-      </div>
+      )}
     </Card>
   );
 };

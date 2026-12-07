@@ -435,9 +435,10 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                 const isVisible = visiblePingTasks.includes(task.id);
 
                 return (
-                  <div
+                  <button
+                    type="button" aria-pressed={isVisible}
                     key={task.id}
-                    className={`h-auto px-3 py-1.5 flex flex-col leading-snug text-center cursor-pointer rounded-md transition-all outline-2 outline ${
+                    className={`min-h-11 max-w-full px-3 py-1.5 flex flex-col justify-center items-center leading-snug text-center cursor-pointer rounded-md transition-all outline-2 outline ${
                       isVisible ? "" : "outline-transparent"
                     }`}
                     onClick={() => handleTaskVisibilityToggle(task.id)}
@@ -447,13 +448,9 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                         ? `0 0 8px ${task.color}`
                         : undefined,
                     }}>
-                    <div className="font-semibold">{task.name}</div>
-                    <div className="flex text-xs font-normal">
-                      <span>
-                        {formatLossStat(task.value, task.loss, t("node.notAvailable"))}
-                      </span>
-                    </div>
-                  </div>
+                    <span className="max-w-full wrap-anywhere font-semibold">{task.name}</span>
+                    <span className="text-xs font-normal">{formatLossStat(task.value, task.loss, t("node.notAvailable"))}</span>
+                  </button>
                 );
               })}
             </div>
@@ -498,8 +495,8 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                 </Tips>
               </div>
             </div>
-            <div className={`flex gap-2 ${isMobile ? "w-full mt-2" : ""}`}>
-              <Button variant="default" onClick={handleToggleAll} size="sm">
+            <div className={`flex flex-wrap gap-2 ${isMobile ? "w-full mt-2" : ""}`}>
+              <Button variant="default" onClick={handleToggleAll} size="sm" className="min-h-11">
                 {pingHistory?.tasks &&
                 visiblePingTasks.length === pingHistory.tasks.length ? (
                   <>
@@ -537,7 +534,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                     setBrushIndices({ startIndex, endIndex });
                   }
                 }}
-                size="sm">
+                size="sm" className="min-h-11">
                 {timeRange ? (
                   <RefreshCw size={16} />
                 ) : (

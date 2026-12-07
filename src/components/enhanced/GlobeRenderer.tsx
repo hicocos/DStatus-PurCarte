@@ -266,18 +266,19 @@ export default function GlobeRenderer({
     globe.controls().enableZoom = true;
 
     // 点击空白区域隐藏 tooltip
+    const events = new AbortController();
     container.addEventListener("click", (e: Event) => {
       const target = e.target as HTMLElement;
       if (target === container || target.tagName === "CANVAS") {
         hideTooltip();
       }
-    });
+    }, { signal: events.signal });
 
     // 触摸事件
     let touchStartTime = 0;
     container.addEventListener("touchstart", () => {
       touchStartTime = Date.now();
-    });
+    }, { signal: events.signal });
     container.addEventListener("touchend", (e: Event) => {
       const touchDuration = Date.now() - touchStartTime;
       const target = e.target as HTMLElement;
@@ -287,7 +288,7 @@ export default function GlobeRenderer({
       ) {
         hideTooltip();
       }
-    });
+    }, { signal: events.signal });
 
     // 窗口大小变化
     const handleResize = () => {
@@ -302,6 +303,15 @@ export default function GlobeRenderer({
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      events.abort();
+      globe._destructor();
+      globe.controls().dispose();
+      globe.renderer().dispose();
+      container.replaceChildren();
+      globeRef.current = null;
+      lastAppliedThemeRef.current = null;
+      currentActiveFlagRef.current = null;
+      tooltipRef.current = null;
     };
     // 只在挂载时初始化一次
     // eslint-disable-next-line react-hooks/exhaustive-deps

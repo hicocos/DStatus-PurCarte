@@ -29,8 +29,6 @@ interface HomePageProps {
   stats: any;
   groups: string[];
   handleSort: (key: any) => void;
-  isAdvancedSearchActive?: boolean;
-  onClearAdvancedSearch?: () => void;
 }
 
 const HomePage: React.FC<HomePageProps> = ({
@@ -42,12 +40,10 @@ const HomePage: React.FC<HomePageProps> = ({
   stats,
   groups,
   handleSort,
-  isAdvancedSearchActive,
-  onClearAdvancedSearch,
 }) => {
   const { viewMode, statusCardsVisibility, setStatusCardsVisibility } =
     useTheme();
-  const { loading, error, stale, refreshNodes } = useNodeData();
+  const { nodes, loading, error, stale, refreshNodes } = useNodeData();
   const {
     enableGroupedBar,
     enableStatsBar,
@@ -67,7 +63,7 @@ const HomePage: React.FC<HomePageProps> = ({
     return <Loading text={t("homePage.loadingData")} />;
   }
 
-  if (error && !filteredNodes.length && !hasSearchTerm && !isAdvancedSearchActive) {
+  if (error && !nodes.length) {
     return <Card className="my-4 mx-auto max-w-md" role="status">
       <CardHeader>
         <CardTitle>{t("homePage.errorFetchingNodes")}</CardTitle>
@@ -138,6 +134,13 @@ const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
+      {hasSearchTerm && filteredNodes.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--color-panel-solid) px-3 py-1 text-sm text-(--gray-12)">
+          <span role="status">{t("search.results", { count: filteredNodes.length, total: nodes.length })}</span>
+          <Button variant="ghost" size="sm" className="min-h-10" onClick={() => setSearchTerm("")}>{t("search.clear")}</Button>
+        </div>
+      )}
+
       <div className={cn("space-y-4", viewMode === "table" && "-mx-2 -mb-2")}>
         {filteredNodes.length > 0 ? (
           renderContent()
@@ -146,35 +149,17 @@ const HomePage: React.FC<HomePageProps> = ({
             <Card className="w-full max-w-md">
               <CardHeader>
                 <CardTitle className="text-2xl font-bold">
-                  {isAdvancedSearchActive || hasSearchTerm
-                    ? t("search.notFound")
-                    : error
-                    ? t("homePage.errorFetchingNodes")
-                    : t("homePage.noNodes")}
+                  {hasSearchTerm || selectedGroup !== ALL_GROUP ? t("search.no_results") : t("homePage.noNodes")}
                 </CardTitle>
                 <CardDescription>
-                  {isAdvancedSearchActive || hasSearchTerm
-                    ? t("search.tryChangingFilters")
-                    : error
-                    ? t("homePage.retryFetchingNodes")
-                    : t("homePage.noPublicNodes")}
+                  {hasSearchTerm ? t("search.try_different") : selectedGroup !== ALL_GROUP ? t("search.tryChangingFilters") : t("homePage.noPublicNodes")}
                 </CardDescription>
               </CardHeader>
               <CardFooter>
-                {isAdvancedSearchActive && onClearAdvancedSearch ? (
-                  <Button onClick={onClearAdvancedSearch} className="w-full">
-                    {t("advancedSearch.clearAdvancedSearch")}
-                  </Button>
-                ) : hasSearchTerm ? (
-                  <Button onClick={() => setSearchTerm("")} className="w-full">
-                    {t("search.clear")}
-                  </Button>
-                ) : error ? (
-                  <Button
-                    onClick={() => void refreshNodes()}
-                    className="w-full">
-                    {t("search.retry")}
-                  </Button>
+                {hasSearchTerm ? (
+                  <Button onClick={() => setSearchTerm("")} className="w-full">{t("search.clear")}</Button>
+                ) : selectedGroup !== ALL_GROUP ? (
+                  <Button onClick={() => setSelectedGroup(ALL_GROUP)} className="w-full">{t("group.all")}</Button>
                 ) : null}
               </CardFooter>
             </Card>

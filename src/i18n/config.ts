@@ -1,63 +1,51 @@
-import i18next from "i18next";
+import i18next, { type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import en from "./locales/en.json";
-import zh_CN from "./locales/zh_CN.json";
-import zh_TW from "./locales/zh_TW.json";
-import ja_JP from "./locales/ja_JP.json";
-import id_ID from "./locales/id_ID.json";
+import simplifiedChinese from "./locales/zh_CN.json";
 
-// 不添加 name 字段的语言将不会在语言切换菜单中显示
-// not adding the name field will hide the language from the language switcher menu
-const resources = {
-    "en-US": {
-        translation: en,
-        name: "English",
-    },
-    "zh-CN": {
-        translation: zh_CN,
-        name: "简体中文",
-    },
-    "zh-SG": {
-        translation: zh_CN,
-    },
-    "zh-TW": {
-        translation: zh_TW,
-        name: "繁體中文",
-    },
-    "zh-HK": {
-        translation: zh_TW,
-    },
-    "zh-MO": {
-        translation: zh_TW,
-    },
-    "ja-JP": {
-        translation: ja_JP,
-        name: "日本語",
-    },
-    "id-ID": {
-        translation: id_ID,
-        name: "Bahasa Indonesia",
-    },
+export const availableLanguages = [
+  { code: "en-US", name: "English" },
+  { code: "id-ID", name: "Bahasa Indonesia" },
+  { code: "ja-JP", name: "日本語" },
+  { code: "zh-CN", name: "简体中文" },
+  { code: "zh-TW", name: "繁體中文" },
+];
+
+const traditionalChinese = () => import("./locales/zh_TW.json");
+const loaders = {
+  "en-US": () => import("./locales/en.json"),
+  "id-ID": () => import("./locales/id_ID.json"),
+  "ja-JP": () => import("./locales/ja_JP.json"),
+  "zh-TW": traditionalChinese,
+  "zh-HK": traditionalChinese,
+  "zh-MO": traditionalChinese,
 };
 
-const LANGUAGE_STORAGE_KEY = "dstatus-purcarte-plus.language";
+const backend: BackendModule = {
+  type: "backend",
+  init() {},
+  read(language, _namespace, callback) {
+    const load = loaders[language as keyof typeof loaders];
+    if (!load) { callback(null, {}); return; }
+    load().then(bundle => callback(null, bundle.default), error => callback(error, false));
+  },
+};
 
-const i18n = i18next
-    .use(LanguageDetector)
-    .use(initReactI18next)
-    .init({
-        resources,
-        fallbackLng: "zh-CN",
-        interpolation: {
-            escapeValue: false, // React handles XSS
-        },
-        detection: {
-            order: ["querystring", "localStorage", "cookie", "navigator", "htmlTag"],
-            lookupLocalStorage: LANGUAGE_STORAGE_KEY,
-            caches: ["localStorage"],
-        },
-    });
-
-export default i18n;
-export { resources };
+const defaultResources = { translation: simplifiedChinese };
+export const languageReady = i18next
+  .use(backend)
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources: { "zh-CN": defaultResources, "zh-SG": defaultResources },
+    partialBundledLanguages: true,
+    supportedLngs: ["zh-CN", "zh-SG", ...Object.keys(loaders)],
+    load: "currentOnly",
+    fallbackLng: "zh-CN",
+    interpolation: { escapeValue: false },
+    detection: {
+      order: ["querystring", "localStorage", "cookie", "navigator", "htmlTag"],
+      lookupLocalStorage: "dstatus-purcarte-plus.language",
+      caches: ["localStorage"],
+    },
+  });

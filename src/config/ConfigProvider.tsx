@@ -3,18 +3,22 @@ import { ConfigContext } from "./ConfigContext";
 import { DEFAULT_CONFIG, type ConfigOptions } from "./default";
 import { publicInfoFromConfig } from "@/services/api";
 import { defaultTexts, otherTexts } from "./locales";
-import { deepMerge } from "@/utils/localeUtils";
+import { deepMerge, parseCustomTexts, unflattenObject } from "@/utils/localeUtils";
+import i18next from "i18next";
+import { useIsMobile } from "@/hooks/useMobile";
 import { useHostStore } from "@/hooks/useHostStore";
 
-export type LocalSettings = Pick<ConfigOptions, "mainWidth" | "enableWelcomeBubble" | "enableAdvancedSearch" | "selectTrafficProgressStyle">;
+export type LocalSettings = Pick<ConfigOptions, "mainWidth" | "enableWelcomeBubble" | "selectTrafficProgressStyle">;
 export const localDefaults: LocalSettings = {
   mainWidth: DEFAULT_CONFIG.mainWidth,
   enableWelcomeBubble: DEFAULT_CONFIG.enableWelcomeBubble,
-  enableAdvancedSearch: DEFAULT_CONFIG.enableAdvancedSearch,
   selectTrafficProgressStyle: DEFAULT_CONFIG.selectTrafficProgressStyle,
 };
 
+const fallbackTexts = deepMerge(defaultTexts, otherTexts);
+
 export function ConfigProvider({ children }: { children: ReactNode }) {
+  const isMobile = useIsMobile();
   const host = window.DStatusTheme;
   const current = useHostStore(host.configuration);
   const appearance = useHostStore(host.appearance);
@@ -27,14 +31,13 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const wallpaper = appearance.wallpaper;
-    const originalBackground = new URL("assets/default-background-image.jpg", document.baseURI).href;
+    const originalBackground = new URL(isMobile ? "assets/background-mobile.webp" : DEFAULT_CONFIG.backgroundImage, document.baseURI).href;
     const background = wallpaper.kind === "image" && wallpaper.enabled
       ? wallpaper.readyUrl || "" : !site.appearance.wallpaper.url && appearance.wallpaper.state === "disabled" ? originalBackground : "";
     const common = {
       ...DEFAULT_CONFIG,
       mainWidth: settings.mainWidth,
       enableWelcomeBubble: settings.enableWelcomeBubble,
-      enableAdvancedSearch: settings.enableAdvancedSearch,
       selectTrafficProgressStyle: settings.selectTrafficProgressStyle,
       logoUrl: site.site.logoUrl || "",
       titleText: site.site.name || "DStatus",
@@ -71,11 +74,34 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       enableProtection: false,
       siteStatus: denied ? "private-unauthenticated" as const : site.viewer.signedIn ? "authenticated" as const : "public" as const,
       publicSettings: publicInfoFromConfig(site),
-      texts: deepMerge(defaultTexts, otherTexts),
+      texts: fallbackTexts,
       localSettings: settings,
       saveLocalSettings: (next: LocalSettings) => host.storage.set("display", next),
     };
-    return common;
-  }, [appearance, denied, site, host, route.page, settings]);
+    // Normalize once per configuration update instead of once per hook and card.
+    return Object.assign({}, DEFAULT_CONFIG, Object.fromEntries(
+      Object.entries(common).filter(([, value]) => value != null)
+    )) as typeof common;
+  }, [appearance, denied, site, host, route.page, settings, isMobile]);
+
+  useEffect(() => {
+    if (!value.customTexts) return;
+    const overrides = parseCustomTexts(value.customTexts);
+    for (const key of Object.keys(overrides)) {
+      overrides[key] = overrides[key].replace(/(?<!\{)\{([^{}]+)\}(?!\})/g, "{{$1}}");
+    }
+    const nested = unflattenObject(overrides);
+    const apply = () => {
+      for (const language of i18next.languages) {
+        if (i18next.hasResourceBundle(language, "translation")) {
+          i18next.addResourceBundle(language, "translation", nested, true, true);
+        }
+      }
+    };
+    apply();
+    i18next.on("languageChanged", apply);
+    return () => { i18next.off("languageChanged", apply); };
+  }, [value.customTexts]);
+
   return <ConfigContext.Provider value={value}>{children}</ConfigContext.Provider>;
 }

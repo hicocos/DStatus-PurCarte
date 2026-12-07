@@ -27,3 +27,18 @@
 [role="menu"][data-state="closed"] {
   animation: slideUpAndFade 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+@media (pointer: coarse) {
+  [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    min-height: 44px;
+  }
+  [role="menu"] {
+    max-height: var(--radix-dropdown-menu-content-available-height, 80dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="menu"][data-state] { animation: none; }
+}

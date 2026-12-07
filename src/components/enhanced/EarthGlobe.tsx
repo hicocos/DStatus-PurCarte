@@ -68,6 +68,16 @@ function processData(
 }
 
 export function EarthGlobe() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const toggle = () => setOpen(previous => !previous);
+    window.addEventListener("toggle-earth-globe", toggle);
+    return () => window.removeEventListener("toggle-earth-globe", toggle);
+  }, []);
+  return open ? <OpenGlobe onClose={() => setOpen(false)} /> : null;
+}
+
+function OpenGlobe({ onClose }: { onClose: () => void }) {
   const { nodes } = useNodeData();
   const {
     earthLightBgImage,
@@ -80,32 +90,12 @@ export function EarthGlobe() {
   const { appearance } = useTheme();
   const { t } = useLocale();
 
-  const [modalOpen, setModalOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [globeReady, setGlobeReady] = useState(false);
 
-  // 监听来自 Header 按钮的自定义事件
-  useEffect(() => {
-    const handler = () => setModalOpen((prev) => !prev);
-    window.addEventListener("toggle-earth-globe", handler);
-    return () => window.removeEventListener("toggle-earth-globe", handler);
-  }, []);
-
-  // 判断当前是否是暗色模式
-  const isDark = useMemo(() => {
-    if (appearance === "dark") return true;
-    if (appearance === "light") return false;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }, [appearance]);
-
-  // 获取主题色
-  const themeColor = useMemo(() => {
-    const cssColor = getComputedStyle(document.documentElement)
-        .getPropertyValue("--accent-9")
-        .trim();
-    const storedColor = localStorage.getItem('color')?.replace(/"/g, '');
-    return cssColor || storedColor || "#3b82f6";
-  }, [isDark, modalOpen]);
+  const isDark = appearance === "dark";
+  const themeColor = getComputedStyle(document.querySelector(".radix-themes") ?? document.documentElement)
+    .getPropertyValue("--accent-9").trim() || "#3b82f6";
 
   // 背景配置
   const bgConfig = useMemo(() => {
@@ -150,69 +140,54 @@ export function EarthGlobe() {
     }
   }, []);
 
-  const handleAnimationEnd = useCallback(() => {
-    if (isClosing) {
-      setModalOpen(false);
-      setIsClosing(false);
-      setGlobeReady(false);
-    }
-  }, [isClosing]);
-
   return (
-    <>
-      {/* 地球模态框 */}
-      {modalOpen && (
-        <div
-          id="earth-modal-overlay"
-          className={`custom-alert-overlay earth-modal-overlay${isClosing ? " closing" : ""}`}
-          style={{ display: "flex" }}
-          onClick={handleCloseModal}
-          onAnimationEnd={handleAnimationEnd}>
-          <div
-            id="earth-modal-content"
-            className={`custom-alert-modal earth-modal-content${isClosing ? " closing" : ""}`}>
-            <div className="earth-overlay-counter">
-              <span className="counter-label">{t("enhanced.earth.totalServers")}</span>
-              <span className="counter-value">{totalCount}</span>
-            </div>
-            <div
-              id="earth-render-area"
-              className={globeReady ? "ready" : ""}>
-              <Suspense
-                fallback={
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      height: "100%",
-                      color: "var(--gray-11)",
-                    }}>
-                    {t("enhanced.earth.loading")}
-                  </div>
-                }>
-                <GlobeComponent
-                  pointsData={formattedData}
-                  arcsData={arcsData}
-                  bgConfig={bgConfig}
-                  themeColor={themeColor}
-                  userLat={formattedData[0]?.lat ?? 0}
-                  userLng={formattedData[0]?.lng ?? 0}
-                  earthGlobeLogoUrl={earthGlobeLogoUrl}
-                  earthGlobeLogoShape={earthGlobeLogoShape}
-                  onReady={() => {
-                    setTimeout(() => setGlobeReady(true), 100);
-                  }}
-                />
-              </Suspense>
-            </div>
-            <div
-              id="earth-tooltip"
-              style={{ display: "none" }}
-            />
-          </div>
+    <div
+      id="earth-modal-overlay"
+      className={`custom-alert-overlay earth-modal-overlay${isClosing ? " closing" : ""}`}
+      style={{ display: "flex" }}
+      onClick={handleCloseModal}
+      onAnimationEnd={event => { if (isClosing && event.target === event.currentTarget) onClose(); }}>
+      <div
+        id="earth-modal-content"
+        className={`custom-alert-modal earth-modal-content${isClosing ? " closing" : ""}`}>
+        <div className="earth-overlay-counter">
+          <span className="counter-label">{t("enhanced.earth.totalServers")}</span>
+          <span className="counter-value">{totalCount}</span>
         </div>
-      )}
-    </>
+        <div
+          id="earth-render-area"
+          className={globeReady ? "ready" : ""}>
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  height: "100%",
+                  color: "var(--gray-11)",
+                }}>
+                {t("enhanced.earth.loading")}
+              </div>
+            }>
+            <GlobeComponent
+              pointsData={formattedData}
+              arcsData={arcsData}
+              bgConfig={bgConfig}
+              themeColor={themeColor}
+              userLat={formattedData[0]?.lat ?? 0}
+              userLng={formattedData[0]?.lng ?? 0}
+              earthGlobeLogoUrl={earthGlobeLogoUrl}
+              earthGlobeLogoShape={earthGlobeLogoShape}
+              onReady={() => setGlobeReady(true)}
+            />
+          </Suspense>
+        </div>
+        <div
+          id="earth-tooltip"
+          style={{ display: "none" }}
+        />
+      </div>
+    </div>
   );
 }

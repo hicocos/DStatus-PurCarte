@@ -8,7 +8,8 @@ function href(to: To): string {
   const router = window.DStatusTheme.router;
   if (url.pathname === "/") {
     const home = new URL(router.href("home"), window.location.origin);
-    for (const [key, value] of url.searchParams) home.searchParams.set(key, value);
+    for (const key of new Set(url.searchParams.keys())) home.searchParams.delete(key);
+    for (const [key, value] of url.searchParams) home.searchParams.append(key, value);
     return home.pathname + home.search + url.hash;
   }
   if (url.pathname.startsWith("/node/")) {

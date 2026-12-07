@@ -14,7 +14,7 @@ interface InfoItemProps {
 }
 
 const InfoItem = ({ label, value, className }: InfoItemProps) => (
-  <div className={className}>
+  <div className={`min-w-0 wrap-anywhere ${className ?? ""}`}>
     <p className="text-secondary-foreground">{label}</p>
     {typeof value === "string" ? <p>{value}</p> : value}
   </div>
@@ -53,7 +53,7 @@ const Instance = memo(({ node }: InstanceProps) => {
       </CardHeader>
       <CardContent className="grid grid-cols-2 @md:grid-cols-3 @lg:grid-cols-4 gap-3">
         <InfoItem
-          className="@md:col-span-2"
+          className="col-span-2"
           label={t("instancePage.cpu")}
           value={[node.cpu_name, Number.isFinite(node.cpu_cores) ? `×${node.cpu_cores}` : ""].filter(Boolean).join(" ") || "—"}
         />

@@ -76,7 +76,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
         <a
           href={node.detailAvailability === "ok" ? window.DStatusTheme.router.href("node", { sid: node.uuid }) : undefined}
-          className="text-inherit transition-opacity duration-200 hover:opacity-80">
+          className="min-w-0 text-inherit transition-opacity duration-200 hover:opacity-80">
           <div className="flex items-center gap-2 min-w-0">
             <Flag flag={node.region} size={"4"}></Flag>
             <img
@@ -85,10 +85,11 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
               className="size-4 object-contain flex-shrink-0"
               loading="lazy"
             />
-            <CardTitle className="text-sm font-bold truncate md:whitespace-normal md:break-words">{node.name}</CardTitle>
+            <CardTitle title={node.name} className="text-sm leading-tight font-bold truncate md:whitespace-normal md:wrap-anywhere">{node.name}</CardTitle>
           </div>
         </a>
-        {node.detailAvailability === "ok" && <button onClick={onShowDetails} className="flex-shrink-0">
+        {node.detailAvailability === "ok" && <button type="button" onClick={onShowDetails} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
+          className="theme-button-ghost -my-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg">
           <Info className="size-4" />
         </button>}
       </CardHeader>
@@ -180,7 +181,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
                       <span>{formatLastSeen(stats.time, t)}</span>
                     </>
                   ) : (
-                    t("node.offline")
+                    t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
                   )}
                 </span>
               )}

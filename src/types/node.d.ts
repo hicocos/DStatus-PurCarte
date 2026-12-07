@@ -13,6 +13,8 @@ export interface NodeData {
   kernel_version: string;
   gpu_name: string;
   region: string;
+  regionName?: string;
+  regionCode?: string;
   mem_total: number;
   swap_total: number;
   disk_total: number;
@@ -21,11 +23,9 @@ export interface NodeData {
   billing_cycle: number;
   currency: string;
   expired_at: string | null;
-  auto_renewal: boolean;
   group: string;
   tags: string;
   public_remark: string;
-  hidden: boolean;
   traffic_limit?: number;
   traffic_limit_type?: "sum" | "max" | "min" | "up" | "down";
   created_at: string;

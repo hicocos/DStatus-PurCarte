@@ -105,10 +105,11 @@ export const NodeGrid = ({
               className="w-6 h-6 object-contain flex-shrink-0"
               loading="lazy"
             />
-            <CardTitle className="text-base font-bold truncate md:whitespace-normal md:break-words">{node.name}</CardTitle>
+            <CardTitle title={node.name} className="text-base leading-tight font-bold truncate md:whitespace-normal md:wrap-anywhere">{node.name}</CardTitle>
           </div>
         </a>
-        {node.detailAvailability === "ok" && <button onClick={onShowDetails} className="flex-shrink-0">
+        {node.detailAvailability === "ok" && <button type="button" onClick={onShowDetails} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
+          className="theme-button-ghost -my-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg">
           <Info className="h-5 w-5" />
         </button>}
       </CardHeader>
@@ -185,7 +186,7 @@ export const NodeGrid = ({
                     {formatPercent(swapUsage)}
                   </span>
                 ) : (
-                  <span className="w-12 text-right">{t("node.off")}</span>
+                  <span className="w-12 text-right">{t(node.swap_total === 0 ? "node.off" : "node.notAvailable")}</span>
                 )}
               </div>
             </div>
@@ -194,7 +195,7 @@ export const NodeGrid = ({
                 <span>
                   {node.swap_total > 0
                     ? `${formatBytes(node.swap_total)}`
-                    : t("node.notEnabled")}
+                    : t(node.swap_total === 0 ? "node.notEnabled" : "node.notAvailable")}
                 </span>
                 <span>
                   {stats
@@ -239,7 +240,7 @@ export const NodeGrid = ({
                     ? "∞"
                     : trafficLimitEnabled
                     ? formatPercent(trafficPercentage)
-                    : t("node.off")}
+                    : t(node.swap_total === 0 ? "node.off" : "node.notAvailable")}
                 </span>
               </div>
             </div>
@@ -359,7 +360,7 @@ export const NodeGrid = ({
                         <span>{formatLastSeen(stats.time, t)}</span>
                       </>
                     ) : (
-                      t("node.offline")
+                      t(isConfirmedOffline ? "node.offline" : "node.notAvailable")
                     )}
                   </span>
                 </div>

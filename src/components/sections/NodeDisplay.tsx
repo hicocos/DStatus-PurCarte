@@ -1,11 +1,9 @@
-import { useState, useCallback } from "react";
+import { useState, useRef, useLayoutEffect, useId } from "react";
 import type { NodeData } from "@/types/node";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
 import Instance from "@/pages/instance/Instance";
-import PingChart from "@/pages/instance/PingChart";
-import { pingPreviewRange } from "@/services/dstatus-history";
+import { NodePingPreview } from "./NodePingPreview";
 import { X } from "lucide-react";
 
 interface NodeDetailModalProps {
@@ -14,58 +12,45 @@ interface NodeDetailModalProps {
 }
 
 export const NodeDetailModal = ({ node, onClose }: NodeDetailModalProps) => {
-  const [isClosing, setIsClosing] = useState(false);
-
-  const handleClose = useCallback(() => {
-    setIsClosing(true);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const { enableInstanceDetail, enablePingChart } = useAppConfig();
+  const { t } = useLocale();
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    const opener = document.activeElement;
+    element.showModal();
+    return () => {
+      element.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
 
-  const handleAnimationEnd = useCallback(() => {
-    if (isClosing) {
-      setIsClosing(false);
-      onClose();
-    }
-  }, [isClosing, onClose]);
-
-  const { pingChartTimeInPreview, enableInstanceDetail, enablePingChart } =
-    useAppConfig();
-  const { t } = useLocale();
-
   return (
-    <div
-      className={`node-detail-overlay${isClosing ? " closing" : ""}`}
-      onClick={handleClose}>
-      <div
-        className={`node-detail-modal purcarte-blur theme-card-style${isClosing ? " closing" : ""}`}
-        onClick={(e) => e.stopPropagation()}
-        onAnimationEnd={handleAnimationEnd}>
-        <div className="flex justify-between items-center mb-2 h-full">
-          <h2 className="text-xl font-bold truncate md:whitespace-normal md:break-words min-w-0 pr-4">
-            {t("node.details", { name: node.name })}
-          </h2>
-          <button onClick={handleClose} className="flex-shrink-0">
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-        <ScrollArea
-          className="h-[calc(80vh-100px)]"
-          viewportProps={{ className: "p-2" }}>
-          <div className="space-y-4 @container">
-            {enableInstanceDetail && node && <Instance node={node} />}
-            {enablePingChart && (
-              <PingChart node={node} range={pingPreviewRange(pingChartTimeInPreview)} />
-            )}
-            {!enableInstanceDetail && !enablePingChart && (
-              <div className="flex items-center justify-center h-[calc(80vh-132px)]">
-                <div className="text-lg">
-                  {t("homePage.noDetailsAvailable")}
-                </div>
-              </div>
-            )}
-          </div>
-        </ScrollArea>
+    <dialog ref={dialog} className="node-detail-modal" aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+      }}>
+      <div className="flex items-center justify-between gap-3 border-b border-(--gray-a5) px-4 py-2">
+        <h2 id={titleId} className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere line-clamp-2">
+          {t("node.details", { name: node.name })}
+        </h2>
+        <button type="button" onClick={onClose} aria-label={t("close")}
+          className="theme-button-ghost grid size-11 shrink-0 place-items-center rounded-lg">
+          <X className="size-5" />
+        </button>
       </div>
-    </div>
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
+        <div className="space-y-4 @container">
+          {enableInstanceDetail && <Instance node={node} />}
+          {enablePingChart && <NodePingPreview node={node} />}
+          {!enableInstanceDetail && !enablePingChart && <p>{t("homePage.noDetailsAvailable")}</p>}
+        </div>
+      </div>
+    </dialog>
   );
 };
 
@@ -86,7 +71,7 @@ export const NodeDisplayContainer = ({
   return (
     <>
       <div
-        className="node-live-surface grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4"
+        className="node-live-surface grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4"
         data-view-type={viewType}>
         {nodes.map((node) => children(node, () => setSelectedSid(node.uuid)))}
       </div>

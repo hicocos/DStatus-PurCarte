@@ -1,5 +1,3 @@
-export const DEFAULT_FREE_TAG = "白嫖中";
-
 // 配置类型定义
 export interface ConfigOptions {
   // 前端管理开关
@@ -20,7 +18,6 @@ export interface ConfigOptions {
   blurBackgroundColor: string; // 磨砂玻璃背景颜色
   enableTransparentTags: boolean; // 是否启用标签透明背景
   tagDefaultColorList: string; // 标签默认颜色列表
-  freeTag: string; // 免费/白嫖标签文本
   selectThemeColor: ColorType; // 默认主题颜色
   selectedDefaultAppearance: AppearanceType; // 默认外观模式
   // 标题栏设置
@@ -31,7 +28,6 @@ export interface ConfigOptions {
   enableTitle: boolean; // 是否启用标题
   titleText: string; // 标题文本
   enableSearchButton: boolean; // 是否启用搜索按钮
-  enableAdvancedSearch: boolean; // 是否启用高级搜索
   enableAdminButton: boolean; // 是否启用管理员按钮
   enableViewModeSwitcher: boolean; // 是否在标题栏显示视图模式切换
   enablePingOverview: boolean; // 是否在标题栏显示延迟总览入口
@@ -112,7 +108,7 @@ export const DEFAULT_CONFIG: ConfigOptions = {
   // 样式调整
   mainWidth: 85,
   backgroundMode: "image",
-  backgroundImage: "assets/default-background-image.jpg",
+  backgroundImage: "assets/background-wide.webp",
   backgroundImageMobile: "",
   solidColorBackground: "",
   videoBackgroundUrl: "assets/LanternRivers_1080p15fps2Mbps3s.mp4",
@@ -124,7 +120,6 @@ export const DEFAULT_CONFIG: ConfigOptions = {
   enableTransparentTags: true,
   tagDefaultColorList:
     "lime,cyan,pink,crimson,iris,violet,plum,indigo,blue,jade,mint,grass,teal,sky,red,ruby,tomato,orange,amber,yellow,green,purple,gold,bronze,brown,gray,mauve,slate",
-  freeTag: DEFAULT_FREE_TAG,
   selectThemeColor: "violet",
   selectedDefaultAppearance: "system",
   // 标题栏设置
@@ -135,7 +130,6 @@ export const DEFAULT_CONFIG: ConfigOptions = {
   enableTitle: true,
   titleText: "",
   enableSearchButton: true,
-  enableAdvancedSearch: true,
   enableAdminButton: true,
   enableViewModeSwitcher: true,
   enablePingOverview: true,

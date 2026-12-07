@@ -1,7 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { normalizeCurrencyToCode } from "@/components/enhanced/financeUtils";
-import { CURRENCY_SYMBOLS } from "@/components/enhanced/useExchangeRates";
 import { isTrafficLimitInfinite } from "./trafficLimit";
 
 type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
@@ -74,6 +72,34 @@ export const formatUptime = (seconds: number, t?: TranslateFn) => {
   return joinDurationParts(parts, t);
 };
 
+const currencySymbols: Record<string, string> = {
+  CNY: "¥",
+  USD: "$",
+  HKD: "HK$",
+  EUR: "€",
+  GBP: "£",
+  JPY: "JP¥",
+  KRW: "₩",
+  THB: "฿",
+  RUB: "₽",
+  INR: "₹",
+  TWD: "NT$",
+  SGD: "S$",
+  AUD: "A$",
+  CAD: "C$",
+  CHF: "CHF",
+  SEK: "kr",
+  NZD: "NZ$",
+  MYR: "RM",
+  PHP: "₱",
+  VND: "₫",
+  BRL: "R$",
+  TRY: "₺",
+  ZAR: "R",
+  AED: "د.إ",
+  SAR: "﷼",
+};
+
 export const formatPrice = (
   price: number,
   currency: string,
@@ -85,8 +111,8 @@ export const formatPrice = (
   if (!currency || !billingCycle) return "N/A";
 
   // 标准化货币显示符号
-  const code = normalizeCurrencyToCode(currency);
-  const sym = CURRENCY_SYMBOLS[code] || currency;
+  const code = currency.trim().toUpperCase();
+  const sym = currencySymbols[code] || currency.trim();
 
   let cycleStr = tr(t, "format.billingDay", `${billingCycle}天`, {
     count: billingCycle,

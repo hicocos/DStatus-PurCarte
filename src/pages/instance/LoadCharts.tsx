@@ -113,14 +113,14 @@ const LoadCharts = memo(
         title: t("chart.disk"), type: "area", dataKey: "disk", color: colors[2],
         data: diskData, yAxisDomain: [0, 100], yAxisFormatter: (value: number) => `${value}%`,
         value: (
-          <div className="flex gap-1 max-w-48">
+          <div className="flex min-w-0 max-w-full items-center gap-1 sm:max-w-56">
             {!!disk.data?.series.length && (
-              <select aria-label={t("chart.disk")} className="min-w-0 bg-transparent" value={mount}
+              <select aria-label={t("chart.diskMount")} title={mount} className="h-11 min-w-0 truncate rounded-md border border-(--gray-a5) bg-transparent px-1" value={mount}
                 onChange={event => setMount(event.target.value)}>
                 {disk.data.series.map(series => <option key={series.mount}>{series.mount}</option>)}
               </select>
             )}
-            <select aria-label={t("chart.disk") + " — " + diskRange} className="bg-transparent"
+            <select aria-label={t("chart.diskRange")} className="h-11 shrink-0 rounded-md border border-(--gray-a5) bg-transparent px-1"
               value={diskRange} onChange={event => setDiskRange(event.target.value as DiskHistoryRange)}>
               {DISK_RANGES.map(key => <option key={key}>{key}</option>)}
             </select>
@@ -203,11 +203,11 @@ const LoadCharts = memo(
 
       return (
         <Card className={cn} key={config.id} style={{ height: "220px" }}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 h-[80px]">
-            <CardTitle className="text-sm font-medium">
+          <CardHeader className="flex h-20 flex-row items-center justify-between gap-2 space-y-0 pb-1">
+            <CardTitle className="shrink-0 text-sm font-medium">
               {config.title}
             </CardTitle>
-            <div className="text-sm font-bold min-h-[20px] flex items-center">
+            <div className="flex min-h-5 min-w-0 items-center justify-end text-sm font-bold">
               {config.value}
             </div>
           </CardHeader>
