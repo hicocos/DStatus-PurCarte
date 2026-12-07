@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "type": "theme",
+  "id": "purcarte-plus",
+  "name": "PurCarte Plus",
+  "version": "1.0.0",
+  "description": "为 DStatus 适配的 PurCarte Plus 磨砂玻璃主题",
+  "author": "hicocos · Montia37 · Yannick Young",
+  "theme": {
+    "schema": 2,
+    "targets": {
+      "web": ">=2.26.10"
+    },
+    "entry": "dist/index.html",
+    "pages": [
+      "home",
+      "node",
+      "network-quality"
+    ]
+  }
+}
