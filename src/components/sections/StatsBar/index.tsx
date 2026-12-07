@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { cn, formatBytes } from "@/utils";
 import { useAppConfig } from "@/config";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -7,7 +7,7 @@ import { GroupSelector } from "./GroupSelector";
 import { SortToggleMenu } from "./SortToggleMenu";
 import { StatsToggleMenu } from "./StatsToggleMenu";
 import { useLocale } from "@/config/hooks";
-import type { StatsBarProps, SortKey } from "./types";
+import type { StatsBarProps } from "./types";
 import { Card } from "@/components/ui/card";
 import { useHostStore } from "@/hooks/useHostStore";
 export type { StatsBarProps };
@@ -30,38 +30,10 @@ export const StatsBar = (props: StatsBarProps) => {
     groups,
     selectedGroup,
     onSelectGroup,
-    onSort: onSortProp,
-    sortKey: sortKeyProp,
-    sortDirection: sortDirectionProp,
+    onSort,
+    sortKey,
+    sortDirection,
   } = props;
-
-  const [sortState, setSortState] = useState<{
-    key: SortKey;
-    direction: "asc" | "desc";
-  }>({
-    key: sortKeyProp ?? null,
-    direction: sortDirectionProp ?? "desc",
-  });
-
-  useEffect(() => {
-    setSortState({
-      key: sortKeyProp ?? null,
-      direction: sortDirectionProp ?? "desc",
-    });
-  }, [sortKeyProp, sortDirectionProp]);
-
-  const { key: sortKey, direction: sortDirection } = sortState;
-
-  const handleSort = (key: SortKey) => {
-    let newDirection: "asc" | "desc" = "desc";
-    if (key !== null && key === sortKey) {
-      newDirection = sortDirection === "desc" ? "asc" : "desc";
-    }
-    setSortState({ key, direction: newDirection });
-    if (onSortProp) {
-      onSortProp(key, newDirection);
-    }
-  };
 
   const {
     isShowStatsInHeader,
@@ -225,7 +197,7 @@ export const StatsBar = (props: StatsBarProps) => {
           />
           {enableSortControl && (
             <SortToggleMenu
-              onSort={handleSort}
+              onSort={onSort}
               sortKey={sortKey}
               sortDirection={sortDirection}
             />
@@ -296,7 +268,7 @@ export const StatsBar = (props: StatsBarProps) => {
       {enableSortControl && (
         <div className="absolute right-2">
           <SortToggleMenu
-            onSort={handleSort}
+            onSort={onSort}
             sortKey={sortKey}
             sortDirection={sortDirection}
           />

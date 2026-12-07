@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useId } from "react";
+import { useCallback, useState, useRef, useLayoutEffect, useId } from "react";
 import type { NodeData } from "@/types/node";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
@@ -60,9 +60,11 @@ const NodeDetailModal = ({ node, opener, onClose }: NodeDetailModalProps) => {
   );
 };
 
+export type ShowNodeDetails = (sid: string, opener: HTMLButtonElement) => void;
+
 interface NodeDisplayContainerProps {
   nodes: NodeData[];
-  children: (node: NodeData, onShowDetails: React.MouseEventHandler<HTMLButtonElement>) => React.ReactNode;
+  children: (node: NodeData, onShowDetails: ShowNodeDetails) => React.ReactNode;
   viewType?: "grid" | "compact";
 }
 
@@ -72,6 +74,7 @@ export const NodeDisplayContainer = ({
   viewType = "grid",
 }: NodeDisplayContainerProps) => {
   const [selection, setSelection] = useState<{ sid: string; opener: HTMLButtonElement } | null>(null);
+  const showDetails = useCallback<ShowNodeDetails>((sid, opener) => setSelection({ sid, opener }), []);
   const selectedNode = nodes.find(node => node.uuid === selection?.sid && node.detailAvailability === "ok");
   if (selection && !selectedNode) setSelection(null);
 
@@ -80,7 +83,7 @@ export const NodeDisplayContainer = ({
       <div
         className="node-live-surface grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4"
         data-view-type={viewType}>
-        {nodes.map(node => children(node, event => setSelection({ sid: node.uuid, opener: event.currentTarget })))}
+        {nodes.map(node => children(node, showDetails))}
       </div>
       {selection && selectedNode && (
         <NodeDetailModal

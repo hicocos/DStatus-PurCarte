@@ -1,10 +1,22 @@
 import { useAppConfig } from "@/config";
 import { WelcomeBubble } from "./WelcomeBubble";
 import { FinanceWidget } from "./FinanceWidget";
-import { EarthGlobe } from "./EarthGlobe";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ScrollHelpers } from "./ScrollHelpers";
 import { AnnouncementModal } from "./AnnouncementModal";
 import "./enhanced.css";
+
+const OpenMap = lazy(() => import("./EarthGlobe"));
+
+function EarthGlobe() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const toggle = () => setOpen(previous => !previous);
+    window.addEventListener("toggle-earth-globe", toggle);
+    return () => window.removeEventListener("toggle-earth-globe", toggle);
+  }, []);
+  return open ? <Suspense fallback={null}><OpenMap onClose={() => setOpen(false)} /></Suspense> : null;
+}
 
 export function EnhancedFeatures() {
   const {

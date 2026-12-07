@@ -1,379 +1,131 @@
-import { useEffect, useRef, useCallback } from "react";
-import Globe from "globe.gl";
-import type { LogoShapeType } from "@/config/default";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocale } from "@/config/hooks";
+import Globe, { type GlobeInstance } from "globe.gl";
 
-interface PointData {
+interface RegionPoint {
   code: string;
   lat: number;
   lng: number;
   servers: string[];
-  type: "server" | "user";
-  size: number;
-}
-
-interface ArcData {
-  startLat: number;
-  startLng: number;
-  endLat: number;
-  endLng: number;
-}
-
-interface BgConfig {
-  bg: string;
-  bgImage: string | null;
-  globeImage: string;
-  atmosphere: string;
+  flag: string | null;
+  speed: { in: number | null; out: number | null } | null;
 }
 
 interface GlobeRendererProps {
-  pointsData: PointData[];
-  arcsData: ArcData[];
-  bgConfig: BgConfig;
+  pointsData: RegionPoint[];
+  bgConfig: { bg: string; bgImage: string | null; globeImage: string; atmosphere: string };
   themeColor: string;
-  userLat: number;
-  userLng: number;
-  earthGlobeLogoUrl: string;
-  earthGlobeLogoShape: LogoShapeType;
-  onReady: () => void;
+  onUnavailable: () => void;
 }
 
-function calculateFlagSize(altitude: number): number {
-  const baseSize = 24;
-  const minSize = 16;
-  const maxSize = 40;
-  const zoomFactor = Math.max(0.5, Math.min(2, 3 - altitude));
-  return Math.max(minSize, Math.min(maxSize, baseSize * zoomFactor));
-}
+export default function GlobeRenderer({ pointsData, bgConfig, themeColor, onUnavailable }: GlobeRendererProps) {
+  const { t } = useLocale();
+  const container = useRef<HTMLDivElement>(null);
+  const globe = useRef<GlobeInstance | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const current = pointsData.find(point => point.code === selected);
+  const initial = useRef({ point: pointsData[0], onUnavailable });
+  const markers = useRef(new Map<string, RegionPoint>());
 
-function checkOverlap(data: PointData[]): boolean {
-  const threshold = 2;
-  for (let i = 0; i < data.length; i++) {
-    for (let j = i + 1; j < data.length; j++) {
-      const latDiff = Math.abs(data[i].lat - data[j].lat);
-      const lngDiff = Math.abs(data[i].lng - data[j].lng);
-      const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff);
-      if (distance < threshold) return true;
-    }
-  }
-  return false;
-}
-
-export default function GlobeRenderer({
-  pointsData,
-  arcsData,
-  bgConfig,
-  themeColor,
-  userLat,
-  userLng,
-  onReady,
-}: GlobeRendererProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const globeRef = useRef<any>(null);
-  const tooltipRef = useRef<HTMLDivElement | null>(null);
-  const currentActiveFlagRef = useRef<HTMLElement | null>(null);
-  const lastAppliedThemeRef = useRef<BgConfig | null>(null);
-  const themeColorRef = useRef(themeColor);
-
-  const hideTooltip = useCallback(() => {
-    const tooltip = tooltipRef.current;
-    if (tooltip) {
-      tooltip.style.display = "none";
-      tooltip.style.transform = "";
-    }
-    const flag = currentActiveFlagRef.current;
-    if (flag && flag.classList.contains("earth-flag-img")) {
-      flag.style.transform = "translate(-50%, -50%) scale(1)";
-      flag.style.zIndex = "auto";
-      flag.style.filter = `drop-shadow(0 0 4px ${themeColorRef.current})`;
-    }
-    currentActiveFlagRef.current = null;
-    if (globeRef.current) {
-      globeRef.current.controls().autoRotate = true;
-    }
-  }, []);
-
-  // 抑制 globe.gl 内部的 THREE.js 弃用警告（THREE.Clock 已弃用）
-  // globe.gl v2.45.0 尚未迁移到 THREE.Timer，此警告无害但刷屏
-  useEffect(() => {
-    const originalWarn = console.warn;
-    console.warn = (...args: any[]) => {
-      if (
-        typeof args[0] === "string" &&
-        args[0].includes("has been deprecated")
-      )
-        return;
-      originalWarn.apply(console, args);
-    };
-    return () => {
-      console.warn = originalWarn;
-    };
-  }, []);
-
-  // 初始化 Globe
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || globeRef.current) return;
-
-    // 获取或创建 tooltip
-    const renderArea = container.closest("#earth-render-area");
-    let tooltip = renderArea?.querySelector("#earth-tooltip") as HTMLDivElement;
-    if (!tooltip) {
-      tooltip = document.getElementById("earth-tooltip") as HTMLDivElement;
-    }
-    tooltipRef.current = tooltip;
-
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    const hasOverlap = checkOverlap(pointsData);
-    const isMobile = window.innerWidth <= 768;
-    const initialAltitude = isMobile ? 3.0 : 2.0;
-
-    const globe = new Globe(container)
-      .width(w)
-      .height(h)
-      .backgroundColor(bgConfig.bg)
-      .backgroundImageUrl(bgConfig.bgImage)
-      .globeImageUrl(bgConfig.globeImage)
-      .bumpImageUrl(
-        "//upload.wikimedia.org/wikipedia/commons/b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg"
-      )
-      .atmosphereColor(bgConfig.atmosphere)
-      .atmosphereAltitude(0.15)
-      .htmlElementsData(pointsData)
-      .htmlLat((d: any) => d.lat)
-      .htmlLng((d: any) => d.lng)
-      .htmlElement((d: any) => {
-        const el = document.createElement("div");
-
-        {
-          const img = document.createElement("img");
-          img.src = `assets/flags/${d.code}.svg`;
-          img.className = "earth-flag-img";
-          img.style.pointerEvents = "auto";
-
-          const updateFlagSize = () => {
-            if (!globe) return;
-            const controls = globe.controls();
-            const altitude = controls.getDistance
-              ? controls.getDistance() / 200
-              : 2;
-            let newSize = calculateFlagSize(altitude);
-            if (hasOverlap && altitude < 1.5) {
-              newSize = Math.max(16, newSize * 0.7);
-            }
-            img.style.width = newSize + "px";
-          };
-          updateFlagSize();
-          globe.controls().addEventListener("change", updateFlagSize);
-
-          img.onmouseenter = () => {
-            if (currentActiveFlagRef.current !== img) {
-              img.style.transform = "translate(-50%, -50%) scale(1.3)";
-              img.style.filter = `drop-shadow(0 0 6px ${themeColorRef.current})`;
-            }
-          };
-          img.onmouseleave = () => {
-            if (currentActiveFlagRef.current !== img) {
-              img.style.transform = "translate(-50%, -50%) scale(1)";
-              img.style.filter = `drop-shadow(0 0 4px ${themeColorRef.current})`;
-            }
-          };
-          img.onclick = (e) => {
-            e.stopPropagation();
-            if (currentActiveFlagRef.current === img) {
-              hideTooltip();
-              return;
-            }
-            const prevFlag = currentActiveFlagRef.current;
-            if (prevFlag && prevFlag.classList.contains("earth-flag-img")) {
-              prevFlag.style.transform = "translate(-50%, -50%) scale(1)";
-              prevFlag.style.zIndex = "auto";
-              prevFlag.style.filter = `drop-shadow(0 0 4px ${themeColorRef.current})`;
-            }
-            globe.controls().autoRotate = false;
-            currentActiveFlagRef.current = img;
-            img.style.transform = "translate(-50%, -50%) scale(1.5)";
-            img.style.zIndex = "1000";
-            img.style.filter = `drop-shadow(0 0 8px ${themeColorRef.current})`;
-
-            if (tooltip) {
-              const rect = img.getBoundingClientRect();
-              const parentRect = container.getBoundingClientRect();
-              tooltip.style.display = "block";
-              const heading = document.createElement("div");
-              heading.className = "earth-tooltip-header";
-              heading.textContent = d.code + " (" + d.servers.length + ")";
-              const content = document.createElement("div");
-              content.className = "earth-tooltip-content";
-              for (const name of d.servers) {
-                const line = document.createElement("div");
-                line.className = "earth-tooltip-item";
-                line.textContent = name;
-                content.appendChild(line);
-              }
-              tooltip.replaceChildren(heading, content);
-              const tooltipRect = tooltip.getBoundingClientRect();
-              if (window.innerWidth <= 768) {
-                tooltip.style.left = "50%";
-                tooltip.style.transform = "translateX(-50%)";
-                tooltip.style.top = "auto";
-                tooltip.style.bottom = "20px";
-              } else {
-                let leftPos = rect.right - parentRect.left + 15;
-                let topPos = rect.top - parentRect.top;
-                if (leftPos + tooltipRect.width > parentRect.width) {
-                  leftPos =
-                    rect.left - parentRect.left - tooltipRect.width - 15;
-                }
-                if (topPos + tooltipRect.height > parentRect.height) {
-                  topPos = parentRect.height - tooltipRect.height - 10;
-                }
-                tooltip.style.left = leftPos + "px";
-                tooltip.style.top = topPos + "px";
-                tooltip.style.bottom = "";
-                tooltip.style.transform = "";
-              }
-            }
-          };
-          el.appendChild(img);
-        }
-        return el;
-      })
-      .ringsData(pointsData.filter((item) => item.type === "server"))
-      .ringColor(() => themeColorRef.current)
-      .ringMaxRadius(2)
-      .ringPropagationSpeed(1)
-      .ringRepeatPeriod(1250)
-      .arcsData(arcsData)
-      .arcStartLat((d: any) => d.startLat)
-      .arcStartLng((d: any) => d.startLng)
-      .arcEndLat((d: any) => d.endLat)
-      .arcEndLng((d: any) => d.endLng)
-      .arcColor(() => themeColorRef.current)
-      .arcDashLength(0.5)
-      .arcDashGap(1)
-      .arcDashAnimateTime(1750)
-      .arcStroke(0.8)
-      .arcAltitudeAutoScale(0.5);
-
-    globe.pointOfView({
-      lat: userLat || 25,
-      lng: userLng || 110,
-      altitude: initialAltitude,
-    });
-    globe.controls().autoRotate = true;
-    globe.controls().autoRotateSpeed = 0.6;
-    globe.controls().enableZoom = true;
-
-    // 点击空白区域隐藏 tooltip
-    const events = new AbortController();
-    container.addEventListener("click", (e: Event) => {
-      const target = e.target as HTMLElement;
-      if (target === container || target.tagName === "CANVAS") {
-        hideTooltip();
-      }
-    }, { signal: events.signal });
-
-    // 触摸事件
-    let touchStartTime = 0;
-    container.addEventListener("touchstart", () => {
-      touchStartTime = Date.now();
-    }, { signal: events.signal });
-    container.addEventListener("touchend", (e: Event) => {
-      const touchDuration = Date.now() - touchStartTime;
-      const target = e.target as HTMLElement;
-      if (
-        touchDuration < 200 &&
-        (target === container || target.tagName === "CANVAS")
-      ) {
-        hideTooltip();
-      }
-    }, { signal: events.signal });
-
-    // 窗口大小变化
-    const handleResize = () => {
-      globe.width(container.clientWidth);
-      globe.height(container.clientHeight);
-    };
-    window.addEventListener("resize", handleResize);
-
-    globeRef.current = globe;
-    lastAppliedThemeRef.current = { ...bgConfig };
-    onReady();
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      events.abort();
-      globe._destructor();
-      globe.controls().dispose();
-      globe.renderer().dispose();
-      container.replaceChildren();
-      globeRef.current = null;
-      lastAppliedThemeRef.current = null;
-      currentActiveFlagRef.current = null;
-      tooltipRef.current = null;
-    };
-    // 只在挂载时初始化一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 主题颜色变更时同步 ref 并刷新弧线/脉冲环颜色
-  useEffect(() => {
-    themeColorRef.current = themeColor;
-    const globe = globeRef.current;
-    if (!globe) return;
-    // 重新设置颜色回调以触发 globe.gl 重绘
-    globe.arcColor(() => themeColor);
-    globe.ringColor(() => themeColor);
-  }, [themeColor]);
-
-  // 主题变更时更新地球外观
-  useEffect(() => {
-    const globe = globeRef.current;
-    if (!globe) return;
-
-    const last = lastAppliedThemeRef.current;
-    if (
-      last &&
-      last.bg === bgConfig.bg &&
-      last.bgImage === bgConfig.bgImage &&
-      last.globeImage === bgConfig.globeImage &&
-      last.atmosphere === bgConfig.atmosphere
-    ) {
+  useLayoutEffect(() => {
+    const element = container.current!;
+    const { point, onUnavailable } = initial.current;
+    let scene: GlobeInstance;
+    try {
+      scene = new Globe(element);
+    } catch {
+      onUnavailable();
       return;
     }
-
-    globe.backgroundColor(bgConfig.bg);
-    globe.backgroundImageUrl(bgConfig.bgImage);
-    globe.globeImageUrl(bgConfig.globeImage);
-    globe.atmosphereColor(bgConfig.atmosphere);
-    lastAppliedThemeRef.current = { ...bgConfig };
-  }, [bgConfig]);
-
-  // 模态框重新打开时调整尺寸
-  useEffect(() => {
-    const globe = globeRef.current;
-    const container = containerRef.current;
-    if (globe && container) {
-      const timer = setTimeout(() => {
-        globe.width(container.clientWidth);
-        globe.height(container.clientHeight);
-      }, 300);
-      return () => clearTimeout(timer);
-    }
+    globe.current = scene;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    scene.width(element.clientWidth).height(element.clientHeight)
+      .htmlLat("lat").htmlLng("lng")
+      .htmlElement(data => {
+        const point = data as RegionPoint;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "region-marker";
+        button.setAttribute("aria-label", point.code);
+        if (point.flag) {
+          const flag = document.createElement("img");
+          flag.src = point.flag;
+          flag.alt = "";
+          button.appendChild(flag);
+        } else {
+          button.textContent = point.code;
+        }
+        button.onclick = event => {
+          event.stopPropagation();
+          setSelected(code => code === point.code ? null : point.code);
+        };
+        return button;
+      })
+      .onGlobeClick(() => setSelected(null))
+      .ringMaxRadius(2).ringPropagationSpeed(1).ringRepeatPeriod(1250);
+    scene.pointOfView({ lat: point?.lat ?? 25, lng: point?.lng ?? 110, altitude: element.clientWidth < 768 ? 3 : 2 });
+    scene.controls().autoRotateSpeed = 0.6;
+    const resize = new ResizeObserver(() => scene.width(element.clientWidth).height(element.clientHeight));
+    resize.observe(element);
+    const setMotion = () => {
+      scene.controls().autoRotate = !motion.matches && !element.dataset.selected;
+      scene.ringsData(motion.matches ? [] : scene.htmlElementsData());
+    };
+    motion.addEventListener("change", setMotion);
+    setMotion();
+    const canvas = scene.renderer().domElement;
+    canvas.addEventListener("webglcontextlost", onUnavailable);
+    return () => {
+      resize.disconnect();
+      motion.removeEventListener("change", setMotion);
+      canvas.removeEventListener("webglcontextlost", onUnavailable);
+      scene._destructor();
+      scene.controls().dispose();
+      scene.renderer().dispose();
+      element.replaceChildren();
+      markers.current.clear();
+      globe.current = null;
+    };
   }, []);
 
-  return (
-    <div
-      ref={containerRef}
-      style={{
-        width: "100%",
-        height: "100%",
-        cursor: "grab",
-        touchAction: "none",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    />
-  );
+  useEffect(() => {
+    const scene = globe.current;
+    if (!scene) return;
+    const next = new Map<string, RegionPoint>();
+    // Keep marker DOM and keyboard focus when only telemetry or node names change.
+    for (const point of pointsData) {
+      const previous = markers.current.get(point.code);
+      next.set(point.code, previous && previous.flag === point.flag ? previous : point);
+    }
+    if (next.size !== markers.current.size || [...next].some(([code, point]) => markers.current.get(code) !== point)) {
+      const points = [...next.values()];
+      scene.htmlElementsData(points);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) scene.ringsData(points);
+    }
+    markers.current = next;
+  }, [pointsData]);
+
+  useEffect(() => {
+    const scene = globe.current;
+    if (scene) scene.controls().autoRotate = !current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }, [current]);
+  useEffect(() => {
+    globe.current?.backgroundColor(bgConfig.bg).backgroundImageUrl(bgConfig.bgImage)
+      .globeImageUrl(bgConfig.globeImage).atmosphereColor(bgConfig.atmosphere);
+  }, [bgConfig]);
+  useEffect(() => { globe.current?.ringColor(() => themeColor); }, [themeColor]);
+
+  return <>
+    <div ref={container} className="size-full" data-selected={current?.code} />
+    {current && <div id="earth-tooltip">
+      <div className="earth-tooltip-header">{current.code} ({current.servers.length})</div>
+      {current.speed && <p className="mb-1 flex flex-wrap gap-x-2 text-sm">
+        <span>{t("node.uploadPrefix")} {window.DStatusTheme.format.speed(current.speed.out).text}</span>
+        <span>{t("node.downloadPrefix")} {window.DStatusTheme.format.speed(current.speed.in).text}</span>
+      </p>}
+      <ul className="earth-tooltip-content">{current.servers.map((name, i) =>
+        <li key={i} className="earth-tooltip-item">{name}</li>
+      )}</ul>
+    </div>}
+  </>;
 }

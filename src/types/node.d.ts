@@ -1,4 +1,4 @@
-import type { Availability, ExpiryView, RegionView, TagView, TrafficSummary } from "../dstatus-theme";
+import type { Availability, ExpiryView, GroupView, RegionView, TagView, TrafficSummary } from "../dstatus-theme";
 
 export interface NodeData {
   uuid: string;
@@ -21,7 +21,7 @@ export interface NodeData {
   price: number;
   billing_cycle: number;
   currency: string;
-  groups: string[];
+  groups: GroupView[];
   tags: TagView[];
   created_at: string;
   updated_at: string;
@@ -119,7 +119,7 @@ export interface LoadHistoryResponse extends HistoryRangeMetadata {
 
 export interface PingHistoryRecord {
   task_id: number;
-  time: string;
+  time: number | string;
   value: number | null;
   loss_ratio?: number | null;
   loss_sample_count?: number;

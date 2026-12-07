@@ -67,7 +67,6 @@ export interface ConfigOptions {
   enableInstanceDetail: boolean; // 是否启用实例详情
   enablePingChart: boolean; // 是否启用延迟图表
   enableCutPeak: boolean; // 是否启用平滑
-  enableConnectBreaks: boolean; // 是否启用连接断点
   pingChartTimeInPreview: number; // 预览详情的延迟图表时间范围，单位为小时
   pingChartMaxPoints: number; // 延迟图表最大点数
   monitorNodeSortMode: MonitorNodeSortMode; // 监测节点排序方式
@@ -170,7 +169,6 @@ export const DEFAULT_CONFIG: ConfigOptions = {
   enableInstanceDetail: true,
   enablePingChart: true,
   enableCutPeak: false,
-  enableConnectBreaks: true,
   pingChartTimeInPreview: 1,
   pingChartMaxPoints: 0,
   monitorNodeSortMode: "weight_asc",
@@ -185,9 +183,9 @@ export const DEFAULT_CONFIG: ConfigOptions = {
   earthGlobeLogoUrl: "assets/logo.png",
   earthGlobeLogoShape: "circle",
   earthLightBgImage: "",
-  earthDarkBgImage: "//upload.wikimedia.org/wikipedia/commons/6/60/ESO_-_Milky_Way.jpg",
-  earthLightGlobeImage: "//upload.wikimedia.org/wikipedia/commons/0/04/Solarsystemscope_texture_8k_earth_daymap.jpg",
-  earthDarkGlobeImage: "//upload.wikimedia.org/wikipedia/commons/b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg",
+  earthDarkBgImage: "assets/globe/sky.webp",
+  earthLightGlobeImage: "assets/globe/day.webp",
+  earthDarkGlobeImage: "assets/globe/night.webp",
   enableSoloPlay: false,
   enableScrollHelpers: true,
   enableAnnouncement: false,

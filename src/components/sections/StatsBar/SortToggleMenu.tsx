@@ -36,6 +36,7 @@ export const SortToggleMenu = memo(
           <Button
             variant="ghost"
             size="icon"
+            aria-label={t("sort.title")}
             className="h-6 w-6 shrink-0 rounded-full cursor-pointer">
             <ArrowDownUp className="h-3 w-3" />
           </Button>
@@ -47,7 +48,7 @@ export const SortToggleMenu = memo(
             <DropdownMenuItem
               key={key}
               className="flex items-center justify-between cursor-pointer"
-              onSelect={() => onSort?.(key, "desc")}>
+              onSelect={() => onSort?.(key)}>
               <span
                 className={cn(sortKey === key && "text-primary font-semibold")}>
                 {label}
@@ -63,7 +64,7 @@ export const SortToggleMenu = memo(
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="flex items-center justify-between cursor-pointer"
-            onSelect={() => onSort?.(null, "desc")}>
+            onSelect={() => onSort?.(null)}>
             {t("sort.reset")}
           </DropdownMenuItem>
         </DropdownMenuContent>

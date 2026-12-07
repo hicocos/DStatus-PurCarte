@@ -1,0 +1,15 @@
+Globe textures in assets/globe/
+
+day.webp and night.webp
+Earth day map and Earth night map by Solar System Scope (INOVE).
+https://www.solarsystemscope.com/textures/
+https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_earth_daymap.jpg
+https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_8k_earth_nightmap.jpg
+
+sky.webp
+The Milky Way panorama by ESO / S. Brunier.
+https://commons.wikimedia.org/wiki/File:ESO_-_Milky_Way.jpg
+
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The originals were resized and encoded as WebP for use in this theme.

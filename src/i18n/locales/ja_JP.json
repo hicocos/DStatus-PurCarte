@@ -1,5 +1,5 @@
 {
-  "trafficDetails": {"title": "通信量の詳細", "monthly": "今月", "period": "請求期間", "used": "使用量", "limit": "上限", "today": "今日の使用量", "reset": "次回リセット", "history": "通信量の履歴", "hour": "時間別", "day": "日別", "month": "月別", "window": "集計期間", "partial": "一部のデータ"},
+  "trafficDetails": {"title": "通信量の詳細", "monthly": "今月", "period": "請求期間", "used": "使用量", "limit": "上限", "today": "今日の使用量", "reset": "次回リセット", "history": "通信量の履歴", "hour": "時間別", "day": "日別", "month": "月別", "window": "集計期間", "partial": "一部のデータ", "remaining": "残りの通信量", "current": "集計中"},
   "displayPrefs": {"stale": "最新データを取得できないため、前回の更新を表示しています。", "navigation": "サイトメニュー", "createdValue": "消費済み価値", "title": "表示設定", "close": "閉じる", "width": "コンテンツ幅", "welcome": "ウェルカムメッセージ", "linear": "トラフィックバー", "reset": "初期設定に戻す"},
   "about": {
     "ai": "Komari プロジェクトの開発プロセスは、人工知能ツールの支援を受けています。これらのツールは、コード生成、リファクタリング、デバッグなどのタスクを実行するために使用され、開発効率とコード品質を向上させます。AI によって生成されたすべてのコードと提案は、人間の開発者によってレビューおよび検証されています。",
@@ -176,7 +176,7 @@
     "_": "チャート情報",
     "avg": "平均値",
     "connectBreaks": "接続断点",
-    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">接続断点について</h2><p><strong>デフォルトで無効、管理画面で設定可能</strong></p><p>有効にすると、チャートの線が断点をまたいで接続され、位置を示す<strong>半透明の垂直参照線</strong>が表示されます。この設定はチャート表示にのみ影響し、パケットロス率の計算には使用されません。</p>",
+    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">接続断点について</h2><p>有効にすると、チャートの線が断点をまたいで接続され、位置を示す<strong>半透明の垂直参照線</strong>が表示されます。この設定はチャート表示にのみ影響し、パケットロス率の計算には使用されません。</p>",
     "connections": "接続数",
     "cpu": "CPU",
     "cpuUsageTooltip": "CPU使用率",
@@ -206,6 +206,7 @@
     "network_down": "ダウンロード",
     "network_up": "アップロード",
     "noData": "データなし",
+    "noProbeResponse": "すべてのプローブが応答なし（パケット損失 100%）",
     "nodeOfflineCannotFetchLiveData": "ノードがオフラインのため、ライブデータを取得できません",
     "offlineForTooLong": "{{hours}}時間以上オフライン、データが見つかりません",
     "oneQuarter": "4分の1",
@@ -512,7 +513,7 @@
     "toggleTheme": "テーマ切替",
     "toggleView": "表示切替",
     "financeWidget": "資産統計",
-    "earthGlobe": "3D 地球儀"
+    "regionMap": "ノードの地域マップ"
   },
   "homePage": {
     "lastKnown": "リアルタイムデータが更新されていません。前回受信した状態を表示しています。",

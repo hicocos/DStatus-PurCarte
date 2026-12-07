@@ -7,6 +7,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
+  ReferenceDot,
   Tooltip,
 } from "recharts";
 import { ChartContainer } from "@/components/ui/chart";
@@ -16,7 +17,6 @@ import { formatBytes } from "@/utils";
 import { Flex } from "@radix-ui/themes";
 import { useLoadCharts } from "@/hooks/useLoadCharts";
 import { CustomTooltip } from "@/components/ui/tooltip";
-import { lableFormatter } from "@/utils/chartHelper";
 import type { RpcNodeStatus } from "@/types/rpc";
 import { useLocale } from "@/config/hooks";
 import type { DiskHistoryRange, HistoryRange } from "@/dstatus-theme";
@@ -39,10 +39,11 @@ const LoadCharts = memo(
   ({ node, range, liveData }: LoadChartsProps) => {
     const [diskRange, setDiskRange] = useState<DiskHistoryRange>("7d");
     const [selectedMount, setMount] = useState("");
-    const { chartData, speedData, diskData, load, speed, disk, mounts, selected, loadBounds, speedBounds, diskBounds } =
+    const { loadPlot, speedPlot, diskPlot, load, speed, disk, mounts, selected, loadBounds, speedBounds, diskBounds } =
       useLoadCharts(node.uuid, range, diskRange, selectedMount);
     const hours = LOAD_RANGES.find(option => option.key === range)!.hours;
     const { t } = useLocale();
+    const { format } = window.DStatusTheme;
 
     // 样式和颜色
     const cn = "flex flex-col w-full overflow-hidden";
@@ -61,7 +62,7 @@ const LoadCharts = memo(
         yAxisFormatter: (value: number, index: number) =>
           index !== 0 ? `${value}%` : "",
         color: colors[0],
-        data: chartData,
+        plot: loadPlot,
         tooltipFormatter: (value: unknown) => formatPercent(value),
         tooltipLabel: t("chart.cpuUsageTooltip"),
       },
@@ -106,12 +107,12 @@ const LoadCharts = memo(
         yAxisDomain: [0, 100],
         yAxisFormatter: (value: number, index: number) =>
           index !== 0 ? `${value}%` : "",
-        data: chartData,
+        plot: loadPlot,
       },
       {
         id: "disk", resource: disk, bounds: diskBounds,
         title: t("chart.disk"), type: "area", dataKey: "disk", color: colors[2],
-        data: diskData, yAxisDomain: [0, 100], yAxisFormatter: (value: number) => `${value}%`,
+        plot: diskPlot, yAxisDomain: [0, 100], yAxisFormatter: (value: number) => `${value}%`,
         value: (
           <div className="flex min-w-0 max-w-full items-center gap-1 sm:max-w-56">
             {mounts.length > 0 && (
@@ -164,18 +165,18 @@ const LoadCharts = memo(
         ],
         yAxisFormatter: (value: number, index: number) =>
           index !== 0 ? formatRate(value) : "",
-        data: speedData,
+        plot: speedPlot,
       },
     ];
 
     // 根据配置渲染图表
     const renderChart = (config: any) => {
-      const { loading, error } = config.resource;
+      const { loading, error, stale } = config.resource;
       const historyBounds = config.bounds;
       const axisHours = historyBounds ? (historyBounds.end - historyBounds.start) / 3_600_000 : hours;
       const keys: string[] = config.series?.map((series: { dataKey: string }) => series.dataKey) ?? [config.dataKey];
-      const isDataEmpty = !config.data.some((row: Record<string, number | null>) =>
-        keys.some(key => row[key] != null && Number.isFinite(row[key])));
+      const plot: typeof loadPlot = config.plot;
+      const isDataEmpty = !keys.some(key => plot.present.has(key));
       const ChartComponent = config.type === "area" ? AreaChart : LineChart;
       const DataComponent =
         config.type === "area" ? Area : (Line as React.ComponentType<any>);
@@ -202,7 +203,7 @@ const LoadCharts = memo(
           };
 
       return (
-        <Card className={cn} key={config.id} style={{ height: "220px" }}>
+        <Card className={cn} key={config.id}>
           <CardHeader className="flex h-20 flex-row items-center justify-between gap-2 space-y-0 pb-1">
             <CardTitle className="shrink-0 text-sm font-medium">
               {config.title}
@@ -214,10 +215,10 @@ const LoadCharts = memo(
           <div
             className="relative h-[150px] w-full px-2 pb-2 align-bottom"
             style={{ minHeight: 0 }}>
-            {!loading && (
+            {!isDataEmpty && (
               <ChartContainer config={chartConfig} className="h-full w-full">
                 <ChartComponent
-                  data={config.data}
+                  data={plot.rows}
                   margin={chartMargin}
                   {...chartProps}>
                   <CartesianGrid
@@ -241,7 +242,7 @@ const LoadCharts = memo(
                     tick={{
                       fill: "var(--theme-text-muted-color)",
                     }}
-                    tickFormatter={(value) => lableFormatter(value, axisHours)}
+                    tickFormatter={(value) => format.dateTime(value / 1000, axisHours <= 24 ? "time" : "date").text}
                     tickCount={2}
                     interval="preserveStartEnd"
                     height={20}
@@ -266,7 +267,7 @@ const LoadCharts = memo(
                       <CustomTooltip
                         {...props}
                         chartConfig={config}
-                        labelFormatter={(value) => lableFormatter(value, axisHours)}
+                        labelFormatter={(value) => format.dateTime(value / 1000, "datetime").text}
                       />
                     )}
                   />
@@ -292,15 +293,22 @@ const LoadCharts = memo(
                       dot={false}
                     />
                   )}
+                  {plot.isolated.filter(sample => keys.includes(sample.key)).map(sample => (
+                    <ReferenceDot key={sample.key + sample.time} x={sample.time} y={sample.value} r={2.5}
+                      fill={chartConfig[sample.key].color} stroke="none" isFront />
+                  ))}
                 </ChartComponent>
               </ChartContainer>
             )}
-            {(loading || error || isDataEmpty) && (
+            {isDataEmpty && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <p>{error || t(loading ? "chart.loadingData" : "chart.noData")}</p>
+                <p role="status">{error || t(loading ? "chart.loadingData" : "chart.noData")}</p>
               </div>
             )}
           </div>
+          {!isDataEmpty && (stale || error) && <p role="status" className="px-4 pb-2 text-xs text-secondary-foreground">
+            {[error, stale && t("displayPrefs.stale")].filter(Boolean).join(" · ")}
+          </p>}
         </Card>
       );
     };

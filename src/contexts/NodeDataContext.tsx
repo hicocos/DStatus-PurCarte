@@ -4,8 +4,9 @@ import {
 } from "react";
 import type { NodeView, NodesValue, Resource, ResourceStore } from "@/dstatus-theme";
 import type { RpcNodeStatusMap } from "@/types/rpc";
-import { toThemeNode, toThemeStatus } from "@/services/api";
+import { createNodeProjector } from "@/services/api";
 
+import { listGroups } from "@/services/home-nodes";
 import { useHostStore } from "@/hooks/useHostStore";
 
 function useNodesInternal() {
@@ -20,27 +21,24 @@ function useNodesInternal() {
     [sdk, sid]
   );
   const resource: Resource<NodeView | NodesValue> = useHostStore(source);
+  const project = useMemo(() => config ? createNodeProjector(config, Boolean(sid)) : null, [config, sid]);
   const { nodes, liveData } = useMemo(() => {
     const raw = resource.availability === "ok" ? resource.data : null;
-    if (!raw || !config) return { nodes: [], liveData: null };
+    if (!raw || !project) return { nodes: [], liveData: null };
     const frames = "list" in raw ? raw.list : [raw];
     const statuses: RpcNodeStatusMap = Object.create(null);
-    const nodes = frames.map((frame, index) => {
-      statuses[frame.sid] = toThemeStatus(frame, config, Boolean(sid));
-      return toThemeNode(frame, index, config, Boolean(sid));
-    });
+    const nodes = frames.map(project);
+    for (const node of nodes) statuses[node.uuid] = node.stats;
     return { nodes, liveData: statuses };
-  }, [resource, config, sid]);
+  }, [resource, project]);
   const refreshNodes = useCallback(() => source.refresh(), [source]);
-  const getGroups = useCallback(() => Array.from(new Set(
-    nodes.flatMap(node => node.groups).filter(Boolean)
-  )), [nodes]);
+  const groups = useMemo(() => listGroups(nodes), [nodes]);
   const loading = resource.phase === "loading" && !resource.data;
   const error = resource.availability !== "ok"
     ? sdk.format.availability(resource.availability).text
     : resource.error ? sdk.format.error(resource.error).text : null;
   const stale = Boolean(resource.data) && resource.freshness === "stale";
-  return { nodes, liveData, loading, error, stale, refreshNodes, getGroups };
+  return { nodes, liveData, loading, error, stale, refreshNodes, groups };
 }
 
 export type NodeDataContextType = ReturnType<typeof useNodesInternal>;

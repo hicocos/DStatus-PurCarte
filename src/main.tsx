@@ -65,6 +65,8 @@ const AppRoutes = memo(function AppRoutes({
     selectedGroup,
     setSelectedGroup,
     handleSort,
+    sortKey,
+    sortOrder,
   } = useNodeListCommons(searchTerm);
   const { statusCardsVisibility, setStatusCardsVisibility } = useTheme();
   const { enableGroupedBar, selectedHeaderStyle, selectedFooterStyle } =
@@ -75,12 +77,13 @@ const AppRoutes = memo(function AppRoutes({
     setDisplayOptions: setStatusCardsVisibility,
     stats,
     loading,
-    financeNodes: filteredNodes,
     enableGroupedBar,
     groups,
     selectedGroup,
     onSelectGroup: setSelectedGroup,
     onSort: handleSort,
+    sortKey,
+    sortDirection: sortOrder,
   };
 
   const homeViewportRef = useRef<HTMLDivElement | null>(null);
@@ -153,6 +156,8 @@ const AppRoutes = memo(function AppRoutes({
                         stats={stats}
                         groups={groups}
                         handleSort={handleSort}
+                        sortKey={sortKey}
+                        sortOrder={sortOrder}
                       />
                     </main>
                     {selectedFooterStyle === "followContent" && (

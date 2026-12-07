@@ -1,5 +1,5 @@
 {
-  "trafficDetails": {"title": "Rincian trafik", "monthly": "Bulan ini", "period": "Periode tagihan", "used": "Terpakai", "limit": "Kuota", "today": "Pemakaian hari ini", "reset": "Reset berikutnya", "history": "Riwayat trafik", "hour": "Per jam", "day": "Per hari", "month": "Per bulan", "window": "Rentang waktu", "partial": "Data sebagian"},
+  "trafficDetails": {"title": "Rincian trafik", "monthly": "Bulan ini", "period": "Periode tagihan", "used": "Terpakai", "limit": "Kuota", "today": "Pemakaian hari ini", "reset": "Reset berikutnya", "history": "Riwayat trafik", "hour": "Per jam", "day": "Per hari", "month": "Per bulan", "window": "Rentang waktu", "partial": "Data sebagian", "remaining": "Sisa kuota", "current": "Sedang berlangsung"},
   "displayPrefs": {"stale": "Menampilkan pembaruan terakhir. Data langsung belum tersedia.", "navigation": "Navigasi situs", "createdValue": "Nilai terpakai", "title": "Preferensi tampilan", "close": "Tutup", "width": "Lebar konten", "welcome": "Pesan selamat datang", "linear": "Indikator lalu lintas linear", "reset": "Atur ulang"},
   "about": {
     "ai": "Proses pengembangan proyek Komari didukung oleh alat kecerdasan buatan. Alat-alat ini digunakan untuk menjalankan tugas seperti pembuatan kode, refactoring, dan debugging, untuk meningkatkan efisiensi pengembangan dan kualitas kode. Semua kode dan saran yang dihasilkan oleh AI telah diperiksa dan divalidasi oleh pengembang manusia.",
@@ -176,7 +176,7 @@
     "_": "Info Grafik",
     "avg": "Rata-rata",
     "connectBreaks": "Putus Koneksi",
-    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">Tentang Putus Koneksi</h2><p><strong>Nonaktif secara default, dapat dikonfigurasi di panel admin</strong></p><p>Saat diaktifkan, garis grafik akan menjembatani jeda dan garis referensi vertikal semi-transparan menandai posisinya. Opsi ini hanya memengaruhi tampilan grafik dan tidak memengaruhi statistik packet loss.</p>",
+    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">Tentang Putus Koneksi</h2><p>Saat diaktifkan, garis grafik akan menjembatani jeda dan garis referensi vertikal semi-transparan menandai posisinya. Opsi ini hanya memengaruhi tampilan grafik dan tidak memengaruhi statistik packet loss.</p>",
     "connections": "Koneksi",
     "cpu": "CPU",
     "cpuUsageTooltip": "Penggunaan CPU",
@@ -206,6 +206,7 @@
     "network_down": "Unduh",
     "network_up": "Unggah",
     "noData": "Tidak ada data",
+    "noProbeResponse": "Tidak ada respons terhadap probe (kehilangan paket 100%)",
     "nodeOfflineCannotFetchLiveData": "Node offline, tidak dapat mengambil data langsung",
     "offlineForTooLong": "Offline selama lebih dari {{hours}} jam, tidak ada data ditemukan",
     "oneQuarter": "Seperempat",
@@ -512,7 +513,7 @@
     "toggleTheme": "Ganti Tema",
     "toggleView": "Ganti Tampilan",
     "financeWidget": "Statistik Aset",
-    "earthGlobe": "Globe 3D"
+    "regionMap": "Peta wilayah node"
   },
   "homePage": {
     "lastKnown": "Data langsung belum diperbarui. Status terakhir yang diterima ditampilkan.",

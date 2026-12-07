@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { formatPercent } from "@/utils/formatHelper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -16,7 +17,7 @@ import { ProgressBar } from "../ui/progress-bar";
 import { PeriodTraffic } from "./PeriodTraffic";
 import { useAppConfig } from "@/config";
 import { useLocale } from "@/config/hooks";
-import { NodeDisplayContainer } from "./NodeDisplay";
+import { NodeDisplayContainer, type ShowNodeDetails } from "./NodeDisplay";
 import { useRowHeightAlignment } from "@/hooks/useRowHeightAlignment";
 
 interface NodeGridContainerProps {
@@ -57,15 +58,15 @@ interface NodeGridProps {
   node: NodeData;
   enableSwap: boolean;
   selectTrafficProgressStyle: "circular" | "linear";
-  onShowDetails: React.MouseEventHandler<HTMLButtonElement>;
+  onShowDetails: ShowNodeDetails;
 }
 
-export const NodeGrid = ({
+export const NodeGrid = memo(function NodeGrid({
   node,
   enableSwap,
   selectTrafficProgressStyle,
   onShowDetails,
-}: NodeGridProps) => {
+}: NodeGridProps) {
   const {
     stats,
     isOnline,
@@ -104,7 +105,7 @@ export const NodeGrid = ({
             <CardTitle title={node.name} className="text-base leading-tight font-bold truncate md:whitespace-normal md:wrap-anywhere">{node.name}</CardTitle>
           </div>
         </a>
-        {node.detailAvailability === "ok" && <button type="button" onClick={onShowDetails} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
+        {node.detailAvailability === "ok" && <button type="button" onClick={event => onShowDetails(node.uuid, event.currentTarget)} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
           className="theme-button-ghost -my-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg">
           <Info className="h-5 w-5" />
         </button>}
@@ -300,4 +301,4 @@ export const NodeGrid = ({
       </CardContent>
     </Card>
   );
-};
+});

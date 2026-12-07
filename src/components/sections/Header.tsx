@@ -256,13 +256,13 @@ const EarthGlobeButton = ({ isMobile }: { isMobile?: boolean }) => {
     return (
       <DropdownMenuItem onClick={handleClick}>
         <Globe className="size-4 mr-2 text-primary" />
-        <span>{t("header.earthGlobe")}</span>
+        <span>{t("header.regionMap")}</span>
       </DropdownMenuItem>
     );
   }
 
   return (
-    <Button aria-label={t("header.earthGlobe")} title={t("header.earthGlobe")} variant="ghost" size="icon" onClick={handleClick}>
+    <Button aria-label={t("header.regionMap")} title={t("header.regionMap")} variant="ghost" size="icon" onClick={handleClick}>
       <Globe className="size-5 text-primary" />
     </Button>
   );

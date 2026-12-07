@@ -1,13 +1,13 @@
 import type { PingTask } from "@/types/node";
 
 /**
- * 根据任务名称和任务列表生成颜色
- * @param taskName - 任务名称
+ * 根据任务 ID 和任务列表生成颜色
+ * @param taskId - 任务 ID
  * @param sortedTasks - 已排序的任务列表
  * @returns CSS 颜色字符串
  */
-export const generateColor = (taskName: string, sortedTasks: PingTask[]) => {
-  const index = sortedTasks.findIndex((t) => t.name === taskName);
+export const generateColor = (taskId: number, sortedTasks: PingTask[]) => {
+  const index = sortedTasks.findIndex((t) => t.id === taskId);
   if (index === -1) return "#000000"; // Fallback color
 
   const total = sortedTasks.length;
@@ -29,29 +29,6 @@ export const generateColor = (taskName: string, sortedTasks: PingTask[]) => {
   } else {
     return hslFallback;
   }
-};
-
-/**
- * 格式化图表X轴的标签
- * @param value - 时间戳
- * @param hours - 当前选择的时间范围（小时）
- * @returns 格式化后的时间字符串
- */
-export const lableFormatter = (value: any, hours: number) => {
-  const date = new Date(value);
-  if (hours === 0) {
-    return date.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  }
-  return date.toLocaleString([], {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 };
 
 /**

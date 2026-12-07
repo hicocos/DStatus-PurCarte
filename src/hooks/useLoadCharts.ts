@@ -2,6 +2,7 @@ import { useHostStore } from "@/hooks/useHostStore";
 import { useMemo } from "react";
 import type { DiskHistoryRange, HistoryRange } from "@/dstatus-theme";
 import { diskOptions } from "@/services/disk-series";
+import { historyPlot } from "@/services/history-plot";
 import { bounds, readResource } from "@/services/dstatus-history";
 
 export function useLoadCharts(sid: string, range: HistoryRange, diskRange: DiskHistoryRange, selectedMount: string) {
@@ -19,19 +20,17 @@ export function useLoadCharts(sid: string, range: HistoryRange, diskRange: DiskH
   const selected = mounts.find(item => item.key === selectedMount) ?? mounts.find(item => item.principal) ?? mounts[0];
   const partition = selected?.series;
 
-  const chartData = useMemo(() => loadSeries?.t.map((time, i) => ({
-    time, cpu: loadSeries.cpu?.[i] ?? null, ram: loadSeries.memory?.[i] ?? null,
-    swap: loadSeries.swap?.[i] ?? null,
-  })) ?? [], [loadSeries]);
-  const speedData = useMemo(() => speedSeries?.t.map((time, i) => ({
-    time, net_in: speedSeries.inSpeed?.[i] ?? null, net_out: speedSeries.outSpeed?.[i] ?? null,
-  })) ?? [], [speedSeries]);
-  const diskData = useMemo(() => diskSeries?.t.map((time, i) => ({
-    time, disk: partition?.usage[i] ?? null,
-  })) ?? [], [partition, diskSeries]);
+  const loadPlot = useMemo(() => historyPlot(loadSeries, {
+    cpu: loadSeries?.cpu, ram: loadSeries?.memory, swap: loadSeries?.swap,
+  }, loadSeries?.gaps), [loadSeries]);
+  const speedPlot = useMemo(() => historyPlot(speedSeries, {
+    net_in: speedSeries?.inSpeed, net_out: speedSeries?.outSpeed,
+  }, speedSeries?.gaps), [speedSeries]);
+  const diskPlot = useMemo(() => historyPlot(diskSeries, { disk: partition?.usage }, partition?.gaps),
+    [diskSeries, partition]);
 
   return {
-    chartData, speedData, diskData, load, speed, disk, mounts, selected,
+    loadPlot, speedPlot, diskPlot, load, speed, disk, mounts, selected,
     loadBounds: bounds(loadSeries), speedBounds: bounds(speedSeries), diskBounds: bounds(diskSeries),
   };
 }

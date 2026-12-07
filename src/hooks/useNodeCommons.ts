@@ -3,27 +3,30 @@ import { formatPrice } from "@/utils";
 import type { NodeData } from "@/types/node";
 import type { RpcNodeStatus } from "@/types/rpc";
 import { useNodeData } from "@/contexts/NodeDataContext";
-import { useLiveData } from "@/contexts/LiveDataContext";
-import type { NodeDataContextType } from "@/contexts/NodeDataContext";
-import type { LiveDataContextType } from "@/contexts/LiveDataContext";
+import { summarizeNodes } from "@/services/home-nodes";
+import type { SortKey } from "@/components/sections/StatsBar/types";
 import { useLocale, useAppConfig } from "@/config/hooks";
 
-type SortKey = "trafficUp" | "trafficDown" | "speedUp" | "speedDown" | null;
 type SortOrder = "asc" | "desc";
 
-export const ALL_GROUP = "__all__";
+const sortFields = {
+  trafficUp: "net_total_up",
+  trafficDown: "net_total_down",
+  speedUp: "net_out",
+  speedDown: "net_in",
+} as const;
 
 export const useNodeListCommons = (searchTerm: string) => {
   const {
-    nodes: staticNodes,
+    nodes: projectedNodes,
     loading,
-    getGroups,
-  } = useNodeData() as NodeDataContextType;
-  const { liveData } = useLiveData() as LiveDataContextType;
+    groups,
+  } = useNodeData();
   const { isOfflineNodesBehind, defaultSelectedGroup } = useAppConfig();
-  const [selectedGroup, setSelectedGroup] = useState(
-    defaultSelectedGroup || ALL_GROUP
-  );
+  const [chosenGroup, setSelectedGroup] = useState<string | null | undefined>(undefined);
+  const selectedGroup = (chosenGroup === undefined
+    ? groups.find(group => group.id === defaultSelectedGroup) ?? groups.find(group => group.name === defaultSelectedGroup)
+    : groups.find(group => group.id === chosenGroup))?.id ?? null;
   const [sortKey, setSortKey] = useState<SortKey>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
 
@@ -36,74 +39,35 @@ export const useNodeListCommons = (searchTerm: string) => {
     }
   };
 
-  const liveDataReady = liveData !== null;
-
-  const combinedNodes = useMemo(() => {
-    if (!staticNodes) return [];
-    return staticNodes.map((node: NodeData) => {
-      const stats = liveData ? liveData[node.uuid] : undefined;
-      return {
-        ...node,
-        stats: stats,
-        _liveDataReady: liveDataReady,
-      };
-    });
-  }, [staticNodes, liveData, liveDataReady]);
-
-  const groups = useMemo(
-    () => [ALL_GROUP, ...getGroups()],
-    [getGroups]
-  );
-
   const searchWords = useMemo(() => searchTerm.normalize("NFKC").trim().toLowerCase().split(/\s+/u).filter(Boolean), [searchTerm]);
 
   const filteredNodes = useMemo(() => {
-    const nodes = combinedNodes.filter(node => {
-      if (selectedGroup !== ALL_GROUP && !node.groups.includes(selectedGroup)) return false;
+    const nodes = projectedNodes.filter(node => {
+      if (selectedGroup !== null && !node.groups.some(group => group.id === selectedGroup)) return false;
       if (searchWords.length === 0) return true;
-      const text = [node.name, node.uuid, node.region, node.regionName, node.regionCode, ...node.groups, ...node.tags.map(tag => tag.name), node.cpu_name, node.os]
+      const text = [node.name, node.uuid, node.region, node.regionName, node.regionCode, ...node.groups.map(group => group.name), ...node.tags.map(tag => tag.name), node.cpu_name, node.os]
         .join("\n").normalize("NFKC").toLowerCase();
       return searchWords.every(word => text.includes(word));
     });
 
-    if (isOfflineNodesBehind || sortKey) {
+    // The host already applies offline-last in its recommended order.
+    if (sortKey) {
+      const field = sortFields[sortKey];
       nodes.sort((a, b) => {
-        if (isOfflineNodesBehind) {
-          const aOnline = a.stats?.online || false;
-          const bOnline = b.stats?.online || false;
-          if (aOnline !== bOnline) {
-            return aOnline ? -1 : 1;
-          }
+        if (isOfflineNodesBehind && a.stats.online !== b.stats.online) {
+          return a.stats.online ? -1 : 1;
         }
-
-        if (sortKey) {
-          const sortMap: { [key in SortKey & string]: keyof RpcNodeStatus } = {
-            trafficUp: "net_total_up",
-            trafficDown: "net_total_down",
-            speedUp: "net_out",
-            speedDown: "net_in",
-          };
-          const statsKey = sortMap[sortKey];
-
-          const aValue = Number(a.stats?.[statsKey]);
-          const bValue = Number(b.stats?.[statsKey]);
-          if (!Number.isFinite(aValue)) return Number.isFinite(bValue) ? 1 : 0;
-          if (!Number.isFinite(bValue)) return -1;
-
-          if (sortOrder === "asc") {
-            return aValue - bValue;
-          } else {
-            return bValue - aValue;
-          }
-        }
-
-        return 0;
+        const aValue = a.stats[field];
+        const bValue = b.stats[field];
+        if (!Number.isFinite(aValue)) return Number.isFinite(bValue) ? 1 : 0;
+        if (!Number.isFinite(bValue)) return -1;
+        return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
       });
     }
 
     return nodes;
   }, [
-    combinedNodes,
+    projectedNodes,
     selectedGroup,
     searchWords,
     sortKey,
@@ -111,22 +75,7 @@ export const useNodeListCommons = (searchTerm: string) => {
     isOfflineNodesBehind,
   ]);
 
-  const stats = useMemo(() => {
-    const sumSamples = (key: "net_out" | "net_in" | "net_total_up" | "net_total_down") => {
-      const values = filteredNodes.map(node => node.stats?.[key])
-        .filter((value): value is number => Number.isFinite(value));
-      return values.length ? values.reduce((sum, value) => sum + value, 0) : NaN;
-    };
-    return {
-      onlineCount: filteredNodes.filter((n) => n.stats?.online).length,
-      totalCount: filteredNodes.length,
-      uniqueRegions: new Set(filteredNodes.map(n => n.region).filter(Boolean)).size,
-      totalTrafficUp: sumSamples("net_total_up"),
-      totalTrafficDown: sumSamples("net_total_down"),
-      currentSpeedUp: sumSamples("net_out"),
-      currentSpeedDown: sumSamples("net_in"),
-    };
-  }, [filteredNodes]);
+  const stats = useMemo(() => summarizeNodes(filteredNodes), [filteredNodes]);
 
   return {
     loading,
@@ -141,12 +90,11 @@ export const useNodeListCommons = (searchTerm: string) => {
   };
 };
 
-export const useNodeCommons = (node: NodeData & { stats?: RpcNodeStatus; _liveDataReady?: boolean }) => {
-  const { stats, _liveDataReady } = node;
+export const useNodeCommons = (node: NodeData & { stats?: RpcNodeStatus }) => {
+  const { stats } = node;
   const { t } = useLocale();
   const isOnline = stats ? stats.online : false;
-  // 离线确认：liveData 已到达且节点不在线（包括 stats 为 undefined 的从未上线节点）
-  const isConfirmedOffline = _liveDataReady ? !isOnline : false;
+  const isConfirmedOffline = stats?.online === false;
   const price = formatPrice(node.price, node.currency, node.billing_cycle, t);
 
   const cpuUsage = isOnline ? (stats?.cpu ?? NaN) : NaN;

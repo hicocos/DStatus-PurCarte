@@ -29,13 +29,14 @@ export function pingPreviewRange(hours: number, available: NetworkQualityRange[]
 }
 
 export function readResource<T>(resource: Resource<T> | undefined) {
-  if (!resource) return { data: null, error: null, loading: false };
+  if (!resource) return { data: null, error: null, loading: false, stale: false };
   const ds = window.DStatusTheme;
   const error = resource.availability !== "ok"
     ? ds.format.availability(resource.availability).text
     : resource.error ? ds.format.error(resource.error).text : null;
   return {
     data: resource.availability === "ok" ? resource.data : null,
+    stale: resource.availability === "ok" && resource.data !== null && resource.freshness === "stale",
     loading: !error && !resource.data && resource.phase === "loading",
     error,
   };
@@ -67,7 +68,7 @@ function metadata(target: NetworkTarget): PingTaskFull {
 }
 
 function point(id: number, ms: number, latency: number | null, loss: number | null): PingHistoryRecord {
-  return { task_id: id, time: new Date(ms).toISOString(), value: loss === 100 ? null : latency,
+  return { task_id: id, time: ms, value: loss === 100 ? null : latency,
     loss_ratio: loss !== null ? loss / 100 : null };
 }
 
@@ -114,10 +115,11 @@ export function useFleetPing(range: NetworkQualityRange | undefined) {
   const end = board.data?.endAt;
   const slotsStore = useMemo(() => range && end != null ? network.slots(range, end) : null, [network, range, end]);
   const slots = readResource(useHostStore(slotsStore));
-  const all = useMemo(() => board.data && slots.data && slots.data.endAt === board.data.endAt
-    ? fleetPing(board.data, slots.data) : new Map<string, PingHistoryResponse>(), [board.data, slots.data]);
+  const aligned = Boolean(board.data && slots.data && slots.data.endAt === board.data.endAt);
+  const all = useMemo(() => aligned && board.data && slots.data
+    ? fleetPing(board.data, slots.data) : new Map<string, PingHistoryResponse>(), [aligned, board.data, slots.data]);
   const tasks = useMemo(() => board.data?.targets.map(metadata) ?? [], [board.data]);
-  return { all, tasks, bounds: bounds(board.data), loading: board.loading || slots.loading,
+  return { all, tasks, hasSnapshot: aligned, stale: board.stale || slots.stale, bounds: bounds(board.data), loading: board.loading || slots.loading,
     error: board.error || slots.error };
 }
 

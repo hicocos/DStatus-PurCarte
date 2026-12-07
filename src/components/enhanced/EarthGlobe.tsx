@@ -1,193 +1,84 @@
-import {
-  useState,
-  useEffect,
-  useCallback,
-  lazy,
-  Suspense,
-  useMemo,
-} from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { useNodeData } from "@/contexts/NodeDataContext";
-import { useAppConfig } from "@/config";
+import { useHostStore } from "@/hooks/useHostStore";
+import { useAppConfig, useLocale } from "@/config/hooks";
 import { useTheme } from "@/hooks/useTheme";
-import { useLocale } from "@/config/hooks";
-import { COORD_MAP, resolveCountryCode } from "./emojiMap";
-import type { NodeData } from "@/types/node.d";
+import { COORD_MAP } from "./emojiMap";
+import { RegionMap } from "./RegionMap";
 
-// globe.gl 通过 React.lazy 延迟加载
-const GlobeComponent = lazy(() => import("./GlobeRenderer"));
+const GlobeRenderer = lazy(() => import("./GlobeRenderer"));
 
-interface PointData {
-  code: string;
-  lat: number;
-  lng: number;
-  servers: string[];
-  type: "server" | "user";
-  size: number;
-}
-
-interface ArcData {
-  startLat: number;
-  startLng: number;
-  endLat: number;
-  endLng: number;
-}
-
-function processData(
-  nodes: NodeData[]
-): { formattedData: PointData[]; arcsData: ArcData[]; totalCount: number } {
-  const groups: Record<string, string[]> = {};
-  let count = 0;
-
-  nodes.forEach((node) => {
-    const code = resolveCountryCode(node.region);
-    if (code) {
-      if (!groups[code]) groups[code] = [];
-      groups[code].push(node.name);
-      count++;
-    }
-  });
-
-  const formattedData: PointData[] = Object.keys(groups)
-    .map((code): PointData | null => {
-      const coords = COORD_MAP[code];
-      if (!coords) return null;
-      return {
-        code,
-        lat: coords[0],
-        lng: coords[1],
-        servers: groups[code],
-        type: "server",
-        size: Math.min(groups[code].length * 0.15, 1.5),
-      };
-    })
-    .filter((item): item is PointData => item !== null);
-
-  const arcsData: ArcData[] = [];
-
-  return { formattedData, arcsData, totalCount: count };
-}
-
-export function EarthGlobe() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const toggle = () => setOpen(previous => !previous);
-    window.addEventListener("toggle-earth-globe", toggle);
-    return () => window.removeEventListener("toggle-earth-globe", toggle);
-  }, []);
-  return open ? <OpenGlobe onClose={() => setOpen(false)} /> : null;
-}
-
-function OpenGlobe({ onClose }: { onClose: () => void }) {
+export default function OpenMap({ onClose }: { onClose: () => void }) {
+  const sdk = window.DStatusTheme;
+  const config = useHostStore(sdk.configuration).data ?? sdk.config;
+  const settings = config.home.regionMap;
+  const resource = useHostStore(sdk.overview);
   const { nodes } = useNodeData();
-  const {
-    earthLightBgImage,
-    earthDarkBgImage,
-    earthLightGlobeImage,
-    earthDarkGlobeImage,
-    earthGlobeLogoUrl,
-    earthGlobeLogoShape,
-  } = useAppConfig();
-  const { appearance } = useTheme();
   const { t } = useLocale();
-
-  const [isClosing, setIsClosing] = useState(false);
-  const [globeReady, setGlobeReady] = useState(false);
-
-  const isDark = appearance === "dark";
-  const themeColor = getComputedStyle(document.querySelector(".radix-themes") ?? document.documentElement)
-    .getPropertyValue("--accent-9").trim() || "#3b82f6";
-
-  // 背景配置
-  const bgConfig = useMemo(() => {
-    const bg = "rgba(0, 0, 0, 0)";
-    if (isDark) {
-      return {
-        bg,
-        bgImage: earthDarkBgImage || null,
-        globeImage:
-          earthDarkGlobeImage ||
-          "//upload.wikimedia.org/wikipedia/commons/b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg",
-        atmosphere: themeColor,
-      };
-    }
-    return {
-      bg,
-      bgImage: earthLightBgImage || null,
-      globeImage:
-        earthLightGlobeImage ||
-        "//upload.wikimedia.org/wikipedia/commons/0/04/Solarsystemscope_texture_8k_earth_daymap.jpg",
-      atmosphere: "#3b82f6",
-    };
-  }, [
-    isDark,
-    earthLightBgImage,
-    earthDarkBgImage,
-    earthLightGlobeImage,
-    earthDarkGlobeImage,
-    themeColor,
-  ]);
-
-  // 处理节点数据
-  const { formattedData, arcsData, totalCount } = useMemo(() => processData(nodes), [nodes]);
-
-  const handleCloseModal = useCallback((e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (
-      target.id === "earth-modal-overlay" ||
-      target.id === "earth-modal-content"
-    ) {
-      setIsClosing(true);
-    }
+  const { appearance, color } = useTheme();
+  const { earthLightBgImage, earthDarkBgImage, earthLightGlobeImage, earthDarkGlobeImage } = useAppConfig();
+  const [noWebGL, setNoWebGL] = useState(false);
+  const useGlobe = settings.view === "3d" && !noWebGL;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
   }, []);
+
+  const overview = resource.availability === "ok" ? resource.data : null;
+  const points = useMemo(() => {
+    if (!useGlobe || !overview) return [];
+    const names = new Map(nodes.map(node => [node.uuid, node.name]));
+    return overview.regions.flatMap(region => {
+      const code = region.code;
+      const coords = code && COORD_MAP[code];
+      if (!code || !coords) return [];
+      return [{ code, lat: coords[0], lng: coords[1], flag: settings.flags ? region.flagUrl : null,
+        speed: settings.speed ? region.speed : null,
+        servers: region.sids.flatMap(sid => {
+          const name = names.get(sid);
+          return name === undefined ? [] : [name];
+        }) }];
+    });
+  }, [useGlobe, overview, nodes, settings.flags, settings.speed]);
+  const dark = appearance === "dark";
+  const bgConfig = useMemo(() => ({
+    bg: "rgba(0,0,0,0)",
+    bgImage: (dark ? earthDarkBgImage : earthLightBgImage) || null,
+    globeImage: dark ? earthDarkGlobeImage : earthLightGlobeImage,
+    atmosphere: "#3b82f6",
+  }), [dark, earthDarkBgImage, earthDarkGlobeImage, earthLightBgImage, earthLightGlobeImage]);
+  const [themeColor, setThemeColor] = useState("#3b82f6");
+  useLayoutEffect(() => {
+    if (dialog.current) setThemeColor(getComputedStyle(dialog.current).getPropertyValue("--accent-9").trim() || "#3b82f6");
+  }, [appearance, color]);
 
   return (
-    <div
-      id="earth-modal-overlay"
-      className={`custom-alert-overlay earth-modal-overlay${isClosing ? " closing" : ""}`}
-      style={{ display: "flex" }}
-      onClick={handleCloseModal}
-      onAnimationEnd={event => { if (isClosing && event.target === event.currentTarget) onClose(); }}>
-      <div
-        id="earth-modal-content"
-        className={`custom-alert-modal earth-modal-content${isClosing ? " closing" : ""}`}>
-        <div className="earth-overlay-counter">
-          <span className="counter-label">{t("enhanced.earth.totalServers")}</span>
-          <span className="counter-value">{totalCount}</span>
-        </div>
-        <div
-          id="earth-render-area"
-          className={globeReady ? "ready" : ""}>
-          <Suspense
-            fallback={
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: "100%",
-                  color: "var(--gray-11)",
-                }}>
-                {t("enhanced.earth.loading")}
-              </div>
-            }>
-            <GlobeComponent
-              pointsData={formattedData}
-              arcsData={arcsData}
-              bgConfig={bgConfig}
-              themeColor={themeColor}
-              userLat={formattedData[0]?.lat ?? 0}
-              userLng={formattedData[0]?.lng ?? 0}
-              earthGlobeLogoUrl={earthGlobeLogoUrl}
-              earthGlobeLogoShape={earthGlobeLogoShape}
-              onReady={() => setGlobeReady(true)}
-            />
-          </Suspense>
-        </div>
-        <div
-          id="earth-tooltip"
-          style={{ display: "none" }}
-        />
-      </div>
-    </div>
+    <dialog ref={dialog} id="earth-modal-content" aria-labelledby="region-map-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+      }}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-(--gray-a4) px-4 py-2">
+        <h2 id="region-map-title" className="flex-1 text-lg font-semibold">{t("header.regionMap")}</h2>
+        {overview && <span className="text-sm tabular-nums">{t("enhanced.earth.totalServers")} {overview.total}</span>}
+        <button type="button" aria-label={t("close")} className="theme-button-ghost grid size-11 place-items-center rounded-lg" onClick={onClose}><X size={20} /></button>
+      </header>
+      {!overview ? <p role="status" className="p-4">{resource.availability !== "ok" ? sdk.format.availability(resource.availability).text
+        : resource.error ? sdk.format.error(resource.error).text : t(resource.phase === "loading" ? "chart.loadingData" : "chart.noData")}</p>
+        : <>
+          {resource.freshness === "stale" && <p role="status" className="px-4">{t("homePage.lastKnown")}</p>}
+          {useGlobe ? <div id="earth-render-area">
+            <Suspense fallback={<p role="status" className="p-4">{t("enhanced.earth.loading")}</p>}>
+              <GlobeRenderer pointsData={points} bgConfig={bgConfig} themeColor={themeColor} onUnavailable={() => setNoWebGL(true)} />
+            </Suspense>
+            <a href="licenses/globe.txt" target="_blank" rel="noopener noreferrer" className="absolute bottom-1 end-2 rounded bg-(--color-panel-solid) px-1 text-xs text-secondary-foreground">Solar System Scope · ESO / S. Brunier</a>
+          </div> : <RegionMap regions={overview.regions} flags={settings.flags} speed={settings.speed} />}
+        </>}
+    </dialog>
   );
 }

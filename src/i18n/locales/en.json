@@ -1,5 +1,5 @@
 {
-  "trafficDetails": {"title": "Traffic details", "monthly": "This month", "period": "Billing period", "used": "Used", "limit": "Allowance", "today": "Used today", "reset": "Next reset", "history": "Traffic history", "hour": "Hourly", "day": "Daily", "month": "Monthly", "window": "Time window", "partial": "Partial data"},
+  "trafficDetails": {"title": "Traffic details", "monthly": "This month", "period": "Billing period", "used": "Used", "limit": "Allowance", "today": "Used today", "reset": "Next reset", "history": "Traffic history", "hour": "Hourly", "day": "Daily", "month": "Monthly", "window": "Time window", "partial": "Partial data", "remaining": "Remaining allowance", "current": "In progress"},
   "displayPrefs": {"stale": "Showing the last update. Live data is unavailable.", "navigation": "Site navigation", "createdValue": "Value used", "title": "Display preferences", "close": "Close", "width": "Content width", "welcome": "Welcome bubble", "linear": "Linear traffic gauge", "reset": "Reset preferences"},
   "about": {
     "ai": "The development process of the Komari project has been assisted by artificial intelligence tools. These tools are used for tasks such as code generation, refactoring, and debugging to improve development efficiency and code quality. All AI-generated code and suggestions have been reviewed and validated by human developers.",
@@ -176,7 +176,7 @@
     "_": "Chart Info",
     "avg": "Average",
     "connectBreaks": "Connect Breaks",
-    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">About Connect Breaks</h2><p><strong>Disabled by default, configurable in admin panel</strong></p><p>When enabled, chart lines bridge across gaps and semi-transparent vertical reference lines mark their positions. This option only affects chart rendering and does not affect packet loss statistics.</p>",
+    "connectBreaksTooltipContent": "<h2 class=\"text-lg font-bold\">About Connect Breaks</h2><p>When enabled, chart lines bridge across gaps and semi-transparent vertical reference lines mark their positions. This option only affects chart rendering and does not affect packet loss statistics.</p>",
     "connections": "Connections",
     "cpu": "CPU",
     "cpuUsageTooltip": "CPU Usage",
@@ -206,6 +206,7 @@
     "network_down": "Download",
     "network_up": "Upload",
     "noData": "No data",
+    "noProbeResponse": "No probes received a response (100% packet loss)",
     "nodeOfflineCannotFetchLiveData": "Node offline, cannot fetch live data",
     "offlineForTooLong": "Offline for over {{hours}} hours, no data found",
     "oneQuarter": "Quarter",
@@ -512,7 +513,7 @@
     "toggleTheme": "Toggle Theme",
     "toggleView": "Toggle View",
     "financeWidget": "Asset Statistics",
-    "earthGlobe": "3D Globe"
+    "regionMap": "Node region map"
   },
   "homePage": {
     "lastKnown": "Live data is unavailable. Showing the last received status.",

@@ -13,7 +13,7 @@ import { Tag } from "../ui/tag";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { PeriodTraffic } from "./PeriodTraffic";
 import { ProgressBar } from "../ui/progress-bar";
-import { useState } from "react";
+import { memo, useState } from "react";
 import Instance from "@/pages/instance/Instance";
 import { NodePingPreview } from "./NodePingPreview";
 import { useAppConfig } from "@/config";
@@ -74,12 +74,12 @@ interface NodeTableRowProps {
   selectTrafficProgressStyle: "circular" | "linear";
 }
 
-const NodeTableRow = ({
+const NodeTableRow = memo(function NodeTableRow({
   node,
   enableSwap,
   enableListItemProgressBar,
   selectTrafficProgressStyle,
-}: NodeTableRowProps) => {
+}: NodeTableRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const showDetails = isOpen && node.detailAvailability === "ok";
 
@@ -304,4 +304,4 @@ const NodeTableRow = ({
       )}
     </Card>
   );
-};
+});

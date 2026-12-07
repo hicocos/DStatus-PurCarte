@@ -31,7 +31,11 @@ const InstancePage = () => {
   const { available: pingRanges, unavailable } = useNetworkRanges();
   const pingRange = pingRanges.find(key => key === range) ?? pingRanges[0];
   const selectChart = (tab: "overview" | "network-quality", nextRange?: HistoryRange | NetworkQualityRange) => {
-    if (uuid) router.navigate(router.href("node", { sid: uuid, tab, query: { range: nextRange } }));
+    if (!uuid) return;
+    // SDK 0.4 updates the URL in traffic.setView without emitting a route change.
+    const value = new URLSearchParams(window.location.search).get("view");
+    const view = value === "monthly" || value === "period" ? value : undefined;
+    router.navigate(router.href("node", { sid: uuid, tab, query: { ...route.params.query, view, range: nextRange } }));
   };
   const { t } = useLocale();
 
@@ -108,6 +112,7 @@ const InstancePage = () => {
           }>
           {chartType === "load" ? (
             <LoadCharts
+              key={node.uuid}
               node={node}
               range={loadRange}
               liveData={stats}

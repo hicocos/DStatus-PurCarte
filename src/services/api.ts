@@ -40,7 +40,7 @@ export function toThemeNode(node: NodeView, index: number, config: ThemeConfig, 
     region,
     regionBadge: showRegion ? node.region : null,
     regionName: node.region.name || undefined,
-    regionCode: node.region.code || undefined,
+    regionCode: node.region.kind !== "unknown" ? node.region.code || undefined : undefined,
     mem_total: measured(node.memory?.total),
     swap_total: node.swapState === "disabled" ? 0 : measured(node.swap?.total),
     disk_total: measured(node.disk?.total),
@@ -49,7 +49,7 @@ export function toThemeNode(node: NodeView, index: number, config: ThemeConfig, 
     billing_cycle: offer ? (offer.periodDays ?? periodDays[offer.cycle] ?? 0) : 0,
     currency: offer?.currency ?? "",
     expiry: showExpiry ? node.expiry : null,
-    groups: node.groups.map(group => group.name),
+    groups: node.groups,
     tags: node.tags,
     traffic: node.traffic.availability === "ok" ? node.traffic : null,
     created_at: "",
@@ -87,6 +87,22 @@ export function toThemeStatus(node: NodeView, config: ThemeConfig, detail: boole
     process: NaN,
     connections: NaN,
     connections_udp: NaN,
+  };
+}
+
+// NodesValue preserves NodeView identity between snapshots. Cache only for
+// the current config and route, since home and detail expose different fields.
+export function createNodeProjector(config: ThemeConfig, detail: boolean) {
+  const cache = new WeakMap<NodeView, NodeData & { stats: RpcNodeStatus }>();
+  return (frame: NodeView, index: number) => {
+    const previous = cache.get(frame);
+    if (previous?.weight === index) return previous;
+    const node = {
+      ...toThemeNode(frame, index, config, detail),
+      stats: toThemeStatus(frame, config, detail),
+    };
+    cache.set(frame, node);
+    return node;
   };
 }
 

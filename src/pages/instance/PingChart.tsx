@@ -1,4 +1,6 @@
-import { pingRows } from "@/services/ping-series";
+import { useHostStore } from "@/hooks/useHostStore";
+import { isolatedChartPoints } from "@/services/history-plot";
+import { pingRows, pingTaskStats, pingEmptyLabel, smoothPingRows } from "@/services/ping-series";
 import { memo, useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -12,6 +14,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Brush,
+  ReferenceDot,
   ReferenceLine,
 } from "recharts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -22,15 +25,11 @@ import type { NetworkQualityRange } from "@/dstatus-theme";
 import { PING_HOURS, formatLossStat } from "@/services/dstatus-history";
 import Loading from "@/components/loading";
 import { usePingChart } from "@/hooks/usePingChart";
-import {
-  cutPeakValues,
-  calculateTaskStats,
-} from "@/utils/RecordHelper";
 import { useAppConfig } from "@/config";
 import { ScrollableTooltip } from "@/components/ui/tooltip";
 import { useTooltipScrollLock } from "@/hooks/useTooltipScrollLock";
 import Tips from "@/components/ui/tips";
-import { generateColor, lableFormatter } from "@/utils/chartHelper";
+import { generateColor } from "@/utils/chartHelper";
 import { useLocale } from "@/config/hooks";
 import {
   lttbDownsamplePreservingGaps,
@@ -43,9 +42,10 @@ interface PingChartProps {
 }
 
 const PingChart = memo(({ node, range }: PingChartProps) => {
-  const { enableCutPeak, enableConnectBreaks, pingChartMaxPoints, monitorNodeSortMode, monitorNodeCustomOrder } = useAppConfig();
+  const { enableCutPeak, pingChartMaxPoints, monitorNodeSortMode, monitorNodeCustomOrder } = useAppConfig();
+  const format = window.DStatusTheme.format;
   const hours = PING_HOURS[range];
-  const { loading, error, pingHistory, historyBounds, isDataEmpty, pingTasksFull } = usePingChart(node, range);
+  const { loading, error, stale, pingHistory, historyBounds, pingTasksFull } = usePingChart(node, range);
   const historyStart = historyBounds?.start;
   const historyEnd = historyBounds?.end;
   const [hiddenTasks, setHiddenTasks] = useState<Set<number>>(() => new Set());
@@ -57,7 +57,8 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
     endIndex?: number;
   }>({});
   const [cutPeak, setCutPeak] = useState(enableCutPeak);
-  const [connectBreaks, setConnectBreaks] = useState(enableConnectBreaks);
+  const gapPreference = window.DStatusTheme.preferences.nodeNetworkConnectNulls;
+  const connectBreaks = useHostStore(gapPreference);
   const [isResetting, setIsResetting] = useState(false);
   const isMobile = useIsMobile();
   const { t } = useLocale();
@@ -82,10 +83,13 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
   const chartData = useMemo(() => {
     const keys = visiblePingTasks.map(String);
     const rows = pingRows([["", pingHistory?.records ?? []]], new Set(keys), historyStart, historyEnd);
-    const displayed = cutPeak ? cutPeakValues(rows, keys) : rows;
+    const displayed = cutPeak ? smoothPingRows(rows, keys) : rows;
     const limit = pingChartMaxPoints || calculateAutoMaxPoints(rows.length, keys.length);
     return lttbDownsamplePreservingGaps(displayed, limit, keys);
   }, [pingHistory, visiblePingTasks, historyStart, historyEnd, cutPeak, pingChartMaxPoints]);
+
+  const isolatedPoints = useMemo(() => isolatedChartPoints(chartData, visiblePingTasks.map(String), connectBreaks, timeRange),
+    [chartData, visiblePingTasks, connectBreaks, timeRange]);
 
   const handleTaskVisibilityToggle = (taskId: number) => {
     setHiddenTasks(previous => {
@@ -202,7 +206,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
         if (isBreak) {
           points.push({
             x: currentPoint.time,
-            color: generateColor(task.name, sortedTasks),
+            color: generateColor(task.id, sortedTasks),
           });
         }
       }
@@ -211,24 +215,15 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
   }, [chartData, sortedTasks, visiblePingTasks, connectBreaks]);
 
   const taskStats = useMemo(() => {
-    if (!pingHistory?.records || !sortedTasks.length) return [];
-
-    return sortedTasks.map((task) => {
-      const { loss, latestValue, latestTime } = calculateTaskStats(
-        pingHistory.records,
-        task.id,
-        timeRange,
-        task.loss
-      );
-      return {
-        ...task,
-        value: latestValue,
-        time: latestTime,
-        loss: loss,
-        color: generateColor(task.name, sortedTasks),
-      };
-    });
-  }, [pingHistory?.records, sortedTasks, timeRange]);
+    if (!pingHistory) return [];
+    const stats = pingTaskStats(pingHistory, timeRange);
+    return sortedTasks.map(task => ({
+      ...task,
+      ...stats.get(task.id)!,
+      color: generateColor(task.id, sortedTasks),
+    }));
+  }, [pingHistory, sortedTasks, timeRange]);
+  const emptyLabel = pingEmptyLabel(taskStats.filter(task => !hiddenTasks.has(task.id)));
 
   // 仅可见的任务（条件渲染替代 hide 属性）
   const visibleSortedTasks = useMemo(
@@ -243,11 +238,15 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
           <Loading text={t("chart.loadingData")} />
         </div>
       )}
-      {error && (
+      {error && !pingHistory && (
         <div className="absolute inset-0 flex items-center justify-center purcarte-blur rounded-lg z-10">
           <p className="text-red-500">{error}</p>
         </div>
       )}
+
+      {pingHistory && (stale || error) && <p role="status" className="px-2 text-sm">
+        {t("displayPrefs.stale")} {error}
+      </p>}
 
       {pingHistory?.tasks && pingHistory.tasks.length > 0 && (
         <Card className="relative">
@@ -311,7 +310,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                 <Switch
                   id="connect-breaks"
                   checked={connectBreaks}
-                  onCheckedChange={setConnectBreaks}
+                  onCheckedChange={value => gapPreference.set(value)}
                 />
                 <Label htmlFor="connect-breaks">
                   {t("chart.connectBreaks")}
@@ -396,22 +395,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                       ? [historyStart, historyEnd]
                       : ["dataMin", "dataMax"])
                   }
-                  tickFormatter={(time) => {
-                    const date = new Date(time);
-                    if (hours === 0) {
-                      return date.toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                      });
-                    }
-                    return date.toLocaleString([], {
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    });
-                  }}
+                  tickFormatter={time => format.dateTime(time / 1000, hours <= 24 ? "time" : "date").text}
                   tick={{ fill: "var(--theme-text-muted-color)" }}
                   axisLine={{
                     stroke: "var(--theme-line-muted-color)",
@@ -432,7 +416,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                   {...tooltipProps}
                   content={
                     <ScrollableTooltip
-                      labelFormatter={(value: any) => lableFormatter(value, hours)}
+                      labelFormatter={(value: number) => format.dateTime(value / 1000, "datetime").text}
                     />
                   }
                 />
@@ -446,13 +430,17 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                       strokeOpacity={0.6}
                     />
                   ))}
+                {isolatedPoints.map(point => (
+                  <ReferenceDot key={point.key + ":" + point.time} x={point.time} y={point.value}
+                    r={3} fill={generateColor(Number(point.key), sortedTasks)} stroke="none" isFront />
+                ))}
                 {visibleSortedTasks.map((task) => (
                   <Line
                     key={task.id}
                     type={"monotone"}
                     dataKey={String(task.id)}
                     name={task.name}
-                    stroke={generateColor(task.name, sortedTasks)}
+                    stroke={generateColor(task.id, sortedTasks)}
                     strokeWidth={2}
                     dot={false}
                     connectNulls={connectBreaks}
@@ -465,22 +453,7 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
                   height={30}
                   stroke="var(--theme-text-muted-color)"
                   fill="var(--accent-a4)"
-                  tickFormatter={(time) => {
-                    const date = new Date(time);
-                    if (hours === 0) {
-                      return date.toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                      });
-                    }
-                    return date.toLocaleDateString([], {
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    });
-                  }}
+                  tickFormatter={time => format.dateTime(time / 1000, hours <= 24 ? "time" : "date").text}
                   onChange={(e: any) => {
                     if (
                       e.startIndex !== undefined &&
@@ -506,12 +479,12 @@ const PingChart = memo(({ node, range }: PingChartProps) => {
             </ResponsiveContainer>
           ) : (
             <div className="min-h-90 flex items-center justify-center">
-              <p>{t("chart.noData")}</p>
+              {!error && !loading && <p role="status">{t(emptyLabel || "chart.noData")}</p>}
             </div>
           )}
-          {!loading && isDataEmpty && chartData.length > 0 && (
+          {!loading && !error && emptyLabel && chartData.length > 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <p>{t("chart.noData")}</p>
+              <p role="status">{t(emptyLabel)}</p>
             </div>
           )}
         </CardContent>

@@ -4,9 +4,16 @@
 
 ## 安装
 
-1. 下载 [purcarte-plus-1.2.0.zip](downloads/purcarte-plus-1.2.0.zip)。
+1. 下载 [purcarte-plus-1.3.0.zip](downloads/purcarte-plus-1.3.0.zip)。
 2. 使用支持主题 SDK 0.4 的 DStatus 主控（Web 2.26.10 或以上）。在后台「插件」里选择「上传自制主题」，上传 ZIP。
 3. 点击「预览」，检查首页、节点详情和网络质量，再按需「启用」。浏览器访问 `?ds_theme=off` 可以查看原前台。
+
+## v1.3.0 更新
+
+- 首页按 DStatus 分组 ID 筛选，多组节点可在各自的组中找到。同名分组显示稳定编号。开机累计和实时网速按当前筛选内的在线节点汇总，各自保留零值与缺数状态。
+- 网络质量总览和节点延迟图会保留断档和孤立采样点。全丢包与没有采样分别提示；同名目标可用不同颜色区分。「连接断点」跟随访客偏好。
+- 负载、带宽、磁盘、延迟图使用面板业务时区。切换时间范围会保留已选的流量视图。流量明细补上入站、出站、剩余额度和主控给出的精度说明。
+- 地区地图跟随主控的二维或三维设置，打开时才加载。缺少 WebGL 时显示二维地图，地图轮廓加载失败仍可查看地区统计。三维地球的日景、夜景和星空贴图随安装包提供。
 
 ## v1.2.0 更新
 
@@ -47,3 +54,5 @@ DSTATUS_TARGET=http://127.0.0.1:5555 npm run dev
 ## 来源与许可
 
 UI 源自 [YoungYannick/komari-theme-purcarte-plus](https://github.com/YoungYannick/komari-theme-purcarte-plus/tree/fd9a13d1651a71a7b0bec9b48aac9211ef4a6a30)，基于 [Montia37/komari-theme-purcarte](https://github.com/Montia37/komari-theme-purcarte)。原作者的 [MIT 许可](LICENSE) 随源码及安装包提供。DStatus SDK 类型来自官方 `dstatus` 开发模板。DStatus 公开数据说明见[官方文档](https://docs.vps.mom/public-api)。
+
+三维地球贴图来自 Solar System Scope，银河全景来自 ESO / S. Brunier，均按 CC BY 4.0 授权。缩小并转换为 WebP 后随主题分发。[素材来源与许可](public/licenses/globe.txt)

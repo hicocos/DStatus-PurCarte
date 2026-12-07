@@ -18,17 +18,20 @@ import {
 import { useIsMobile } from "@/hooks/useMobile";
 import { useLocale } from "@/config/hooks";
 import { cn } from "@/utils";
-import { ALL_GROUP } from "@/hooks/useNodeCommons";
+import type { GroupChoice } from "@/services/home-nodes";
+import type { SortKey, StatsSnapshot } from "@/components/sections/StatsBar/types";
 
 interface HomePageProps {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
-  filteredNodes: (NodeData & { stats?: any })[];
-  selectedGroup: string;
-  setSelectedGroup: (group: string) => void;
-  stats: any;
-  groups: string[];
-  handleSort: (key: any) => void;
+  filteredNodes: NodeData[];
+  selectedGroup: string | null;
+  setSelectedGroup: (group: string | null) => void;
+  stats: StatsSnapshot;
+  groups: GroupChoice[];
+  sortKey: SortKey;
+  sortOrder: "asc" | "desc";
+  handleSort: (key: SortKey) => void;
 }
 
 const HomePage: React.FC<HomePageProps> = ({
@@ -40,6 +43,8 @@ const HomePage: React.FC<HomePageProps> = ({
   stats,
   groups,
   handleSort,
+  sortKey,
+  sortOrder,
 }) => {
   const { viewMode, statusCardsVisibility, setStatusCardsVisibility } =
     useTheme();
@@ -109,12 +114,13 @@ const HomePage: React.FC<HomePageProps> = ({
           setDisplayOptions={setStatusCardsVisibility}
           stats={stats}
           loading={loading}
-          financeNodes={filteredNodes}
           isShowStatsInHeader={isShowStatsInHeader}
           enableGroupedBar={enableGroupedBar}
           groups={groups}
           selectedGroup={selectedGroup}
           onSelectGroup={setSelectedGroup}
+          sortKey={sortKey}
+          sortDirection={sortOrder}
           onSort={handleSort}
         />
       )}
@@ -122,13 +128,13 @@ const HomePage: React.FC<HomePageProps> = ({
       {enableGroupedBar && !mergeGroupsWithStats && (
         <div className="flex purcarte-blur theme-card-style overflow-auto whitespace-nowrap overflow-x-auto items-center min-w-[300px] text-primary space-x-4 px-4 my-4">
           <span>{t("group.name")}</span>
-          {groups?.map((group: string) => (
+          {[null, ...groups].map(group => (
             <Button
-              key={group}
-              variant={selectedGroup === group ? "secondary" : "ghost"}
+              key={group ? `group-${group.id}` : "all"}
+              variant={selectedGroup === (group?.id ?? null) ? "secondary" : "ghost"}
               size="sm"
-              onClick={() => setSelectedGroup?.(group)}>
-              {group === ALL_GROUP ? t("group.all") : group}
+              onClick={() => setSelectedGroup(group?.id ?? null)}>
+              {group?.label ?? t("group.all")}
             </Button>
           ))}
         </div>
@@ -149,17 +155,17 @@ const HomePage: React.FC<HomePageProps> = ({
             <Card className="w-full max-w-md">
               <CardHeader>
                 <CardTitle className="text-2xl font-bold">
-                  {hasSearchTerm || selectedGroup !== ALL_GROUP ? t("search.no_results") : t("homePage.noNodes")}
+                  {hasSearchTerm || selectedGroup !== null ? t("search.no_results") : t("homePage.noNodes")}
                 </CardTitle>
                 <CardDescription>
-                  {hasSearchTerm ? t("search.try_different") : selectedGroup !== ALL_GROUP ? t("search.tryChangingFilters") : t("homePage.noPublicNodes")}
+                  {hasSearchTerm ? t("search.try_different") : selectedGroup !== null ? t("search.tryChangingFilters") : t("homePage.noPublicNodes")}
                 </CardDescription>
               </CardHeader>
               <CardFooter>
                 {hasSearchTerm ? (
                   <Button onClick={() => setSearchTerm("")} className="w-full">{t("search.clear")}</Button>
-                ) : selectedGroup !== ALL_GROUP ? (
-                  <Button onClick={() => setSelectedGroup(ALL_GROUP)} className="w-full">{t("group.all")}</Button>
+                ) : selectedGroup !== null ? (
+                  <Button onClick={() => setSelectedGroup(null)} className="w-full">{t("group.all")}</Button>
                 ) : null}
               </CardFooter>
             </Card>

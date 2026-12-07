@@ -62,7 +62,6 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       enableFinanceWidget: site.home.assetPreview.visible && route.page === "home",
       enablePingOverview: site.pageAccess["network-quality"]?.availability === "ok" && site.navigation.items.some(i => i.href.split("?")[0] === host.router.href("network-quality").split("?")[0]),
       enablePingChart: site.nodePage.networkQuality,
-      enableConnectBreaks: host.preferences.nodeNetworkConnectNulls.get(),
       gridExpiredAtDisplay: site.home.fields.expireTime ? "hideUnset" as const : "hideAll" as const,
       tableExpiredAtDisplay: site.home.fields.expireTime ? "hideUnset" as const : "hideAll" as const,
       compactExpiredAtDisplay: site.home.fields.expireTime ? "hideUnset" as const : "hideAll" as const,

@@ -1063,43 +1063,6 @@
 
 /* ========== 地球组件 ========== */
 
-/* 地球模态框 打开/关闭动画 */
-.earth-modal-overlay {
-  animation: earthOverlayFadeIn 0.3s ease-out forwards;
-}
-
-.earth-modal-overlay.closing {
-  animation: earthOverlayFadeOut 0.25s ease-in forwards;
-}
-
-.earth-modal-content {
-  animation: earthModalSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.earth-modal-content.closing {
-  animation: earthModalSlideOut 0.25s ease-in forwards;
-}
-
-@keyframes earthOverlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes earthOverlayFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes earthModalSlideIn {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes earthModalSlideOut {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.9); }
-}
-
 /* 服务器交易模态框 打开/关闭动画 */
 .server-trade-modal {
   animation: tradeModalSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1119,136 +1082,58 @@
   to { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.95); }
 }
 
-#earth-ball {
-  top: 125px;
-  z-index: 1039;
-}
-
 #earth-modal-content {
-  width: 80vw;
-  height: 80vh;
-  max-width: 100%;
-  background-color: var(--purcarte-card-color);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(80vw, 74rem);
+  height: min(80dvh, 54rem);
+  max-width: calc(100vw - 1rem);
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--gray-a5);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  color: var(--gray-12);
+  background: var(--color-panel-solid);
   box-shadow: 0 8px 24px var(--gray-a4);
+}
+#earth-modal-content[open] {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  position: relative;
-  border-radius: 16px;
-  will-change: backdrop-filter;
-  backface-visibility: hidden;
 }
-
+#earth-modal-content::backdrop { background: rgb(0 0 0 / .5); }
 #earth-render-area {
-  width: 100%;
-  height: 100%;
-  flex: 1;
-  cursor: grab;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  background: transparent;
-  touch-action: none;
   position: relative;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
+  cursor: grab;
+  touch-action: none;
 }
-
-#earth-render-area.ready {
-  opacity: 1;
-}
-
-#earth-render-area:active {
-  cursor: grabbing;
-}
-
-.earth-user-marker {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  z-index: 1002;
-  animation: userPulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.earth-user-marker img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-/* 原图等比缩放样式 */
-.earth-user-marker.earth-user-marker-shape-original {
-  width: auto;
-  border-radius: 8px;
-}
-
-.earth-user-marker img.earth-user-marker-original {
-  width: auto;
-  height: 32px;
-  object-fit: contain;
-  border-radius: 0;
-}
-
-/* Logo 留空时的文字标记 */
-.earth-user-marker-text {
+#earth-render-area:active { cursor: grabbing; }
+.region-marker {
+  pointer-events: auto;
+  color: white;
+  background: #303440;
+  border-radius: 4px;
+  padding: 2px;
   font-size: 12px;
-  font-weight: bold;
-  color: var(--accent-9);
-  user-select: none;
-}
-
-@keyframes userPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(var(--accent-9), 0.7);
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    box-shadow: 0 0 0 15px rgba(var(--accent-9), 0);
-    transform: translate(-50%, -50%) scale(1.15);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(var(--accent-9), 0);
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-.earth-flag-img {
-  width: 24px;
-  height: auto;
-  display: block;
   cursor: pointer;
-  transform: translate(-50%, -50%);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  filter: drop-shadow(0 0 4px var(--accent-9));
 }
-
+.region-marker img { width: 24px; height: auto; }
 #earth-tooltip {
   position: absolute;
-  display: none;
-  padding: 12px 16px;
-  background: var(--purcarte-card-color);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--accent-9);
+  bottom: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .6rem 1rem;
+  background: var(--color-panel-solid);
+  border: 1px solid var(--gray-a5);
   border-radius: 8px;
   color: var(--gray-12);
-  pointer-events: auto;
-  z-index: 9999;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  box-shadow: 0 8px 24px var(--gray-a4);
-  max-width: 300px;
-  min-width: 200px;
+  max-width: 90%;
+  overflow-wrap: anywhere;
 }
-
 .earth-tooltip-header {
   font-weight: 900;
   font-size: 1rem;
@@ -1281,38 +1166,6 @@
   color: var(--accent-9);
   font-weight: bold;
   font-size: 1.4em;
-}
-
-.earth-overlay-counter {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  z-index: 1001;
-  pointer-events: none;
-  background: var(--purcarte-card-color);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--gray-a5);
-  padding: 12px 20px;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 4px 12px var(--gray-a4);
-}
-
-.counter-label {
-  font-size: 0.75rem;
-  color: var(--gray-11);
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  margin-bottom: 4px;
-}
-
-.counter-value {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--accent-9);
-  line-height: 1;
 }
 
 /* ========== 滚动辅助按钮 ========== */
@@ -1406,21 +1259,6 @@
     height: 75vh;
     max-width: none;
     border-radius: 16px;
-  }
-  .earth-overlay-counter {
-    top: 10px;
-    left: 10px;
-    padding: 8px 12px;
-  }
-  .counter-label {
-    font-size: 0.65rem;
-  }
-  .counter-value {
-    font-size: 1.5rem;
-  }
-  .earth-user-marker {
-    width: 28px;
-    height: 28px;
   }
   .finance-widget {
     top: 60px;

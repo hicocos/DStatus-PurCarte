@@ -1,4 +1,4 @@
-import type { NodeData } from "@/types/node";
+import type { GroupChoice } from "@/services/home-nodes";
 
 export type DisplayOptions = {
   currentTime: boolean;
@@ -32,14 +32,12 @@ export interface StatsBarProps {
   setDisplayOptions: (options: Partial<DisplayOptions>) => void;
   stats: StatsSnapshot;
   loading: boolean;
-  /** 首页当前分组/搜索后的可见节点，用于资产统计按展示范围汇总。 */
-  financeNodes?: NodeData[];
   enableGroupedBar?: boolean;
-  groups?: string[];
-  selectedGroup?: string;
-  onSelectGroup?: (group: string) => void;
+  groups?: GroupChoice[];
+  selectedGroup?: string | null;
+  onSelectGroup?: (group: string | null) => void;
   isShowStatsInHeader?: boolean;
-  onSort?: (key: SortKey, direction: "asc" | "desc") => void;
+  onSort?: (key: SortKey) => void;
   sortKey?: SortKey;
   sortDirection?: "asc" | "desc";
 }

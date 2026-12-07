@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { formatPercent } from "@/utils/formatHelper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatBytes, formatUptime, formatLastSeen, getOSImage } from "@/utils";
@@ -17,7 +18,7 @@ import { Tag } from "../ui/tag";
 import { PeriodTraffic } from "./PeriodTraffic";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { useLocale } from "@/config/hooks";
-import { NodeDisplayContainer } from "./NodeDisplay";
+import { NodeDisplayContainer, type ShowNodeDetails } from "./NodeDisplay";
 import { useAppConfig } from "@/config";
 import { useRowHeightAlignment } from "@/hooks/useRowHeightAlignment";
 
@@ -48,10 +49,10 @@ export const NodeCompactContainer = ({ nodes }: NodeCompactContainerProps) => {
 
 interface NodeCompactProps {
   node: NodeData;
-  onShowDetails: React.MouseEventHandler<HTMLButtonElement>;
+  onShowDetails: ShowNodeDetails;
 }
 
-export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
+export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: NodeCompactProps) {
   const {
     stats,
     isOnline,
@@ -89,7 +90,7 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
             <CardTitle title={node.name} className="text-sm leading-tight font-bold truncate md:whitespace-normal md:wrap-anywhere">{node.name}</CardTitle>
           </div>
         </a>
-        {node.detailAvailability === "ok" && <button type="button" onClick={onShowDetails} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
+        {node.detailAvailability === "ok" && <button type="button" onClick={event => onShowDetails(node.uuid, event.currentTarget)} aria-label={t("node.details", { name: node.name })} aria-haspopup="dialog"
           className="theme-button-ghost -my-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg">
           <Info className="size-4" />
         </button>}
@@ -198,4 +199,4 @@ export const NodeCompact = ({ node, onShowDetails }: NodeCompactProps) => {
       </CardContent>
     </Card>
   );
-};
+});

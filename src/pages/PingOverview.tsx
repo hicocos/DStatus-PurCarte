@@ -1,4 +1,5 @@
-import { pingRows } from "@/services/ping-series";
+import { isolatedChartPoints } from "@/services/history-plot";
+import { pingRows, pingTaskStats, pingEmptyLabel, smoothPingRows } from "@/services/ping-series";
 import { useHostStore } from "@/hooks/useHostStore";
 import { memo, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Brush,
+  ReferenceDot,
   ReferenceLine,
 } from "recharts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -30,17 +32,11 @@ import { Label } from "@radix-ui/react-label";
 import type { PingTaskFull } from "@/types/node";
 import Loading from "@/components/loading";
 import { useNodeData } from "@/contexts/NodeDataContext";
-import {
-  cutPeakValues,
-  calculateTaskStats,
-} from "@/utils/RecordHelper";
 import { useAppConfig } from "@/config";
 import { ScrollableTooltip } from "@/components/ui/tooltip";
 import { useTooltipScrollLock } from "@/hooks/useTooltipScrollLock";
 import Tips from "@/components/ui/tips";
-import { lableFormatter } from "@/utils/chartHelper";
 import { useLocale } from "@/config/hooks";
-import { ALL_GROUP } from "@/hooks/useNodeCommons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,12 +135,11 @@ const generateCombinedColor = (
 const PingOverview = memo(() => {
   const {
     enableCutPeak,
-    enableConnectBreaks,
     pingChartMaxPoints,
     monitorNodeSortMode,
     monitorNodeCustomOrder,
   } = useAppConfig();
-  const { nodes, loading: nodesLoading, getGroups } = useNodeData();
+  const { nodes, loading: nodesLoading, groups } = useNodeData();
   const isMobile = useIsMobile();
   const { t } = useLocale();
 
@@ -161,37 +156,32 @@ const PingOverview = memo(() => {
 
   const { chartContentRef, handleChartMouseMove, tooltipProps } = useTooltipScrollLock();
 
-  // 首页分组
-  const allGroups = useMemo(() => {
-    const groups = getGroups();
-    return [ALL_GROUP, ...groups];
-  }, [getGroups]);
-
   // Null follows the live group directory. An intentionally empty selection
   // must stay empty when the SDK publishes a new snapshot.
   const [groupFilter, setGroupFilter] = useState<Set<string> | null>(null);
-  const selectedGroups = useMemo(() => groupFilter === null ? new Set(allGroups)
-    : new Set(allGroups.filter(group => groupFilter.has(group))), [allGroups, groupFilter]);
+  const selectedGroups = useMemo(() => new Set(groups
+    .filter(group => groupFilter === null || groupFilter.has(group.id))
+    .map(group => group.id)), [groups, groupFilter]);
 
-  const handleToggleGroup = (group: string) => {
-    if (group === ALL_GROUP) {
+  const handleToggleGroup = (group: string | null) => {
+    if (group === null) {
       setGroupFilter(groupFilter === null ? new Set() : null);
       return;
     }
     const next = new Set(selectedGroups);
-    next.delete(ALL_GROUP);
     if (next.has(group)) next.delete(group);
     else next.add(group);
-    setGroupFilter(next.size === allGroups.length - 1 ? null : next);
+    setGroupFilter(next.size === groups.length ? null : next);
   };
 
   const { available: ranges, unavailable } = useNetworkRanges();
   const router = window.DStatusTheme.router;
   const route = useHostStore(router.route);
   const range = ranges.find(key => key === route.params.query?.range) ?? ranges[0];
+  const format = window.DStatusTheme.format;
   const chartHours = range ? PING_HOURS[range] : 1;
   const { all: allPingData, tasks: pingTasksFull, bounds: historyBounds,
-    loading: dataLoading, error: dataError } = useFleetPing(range);
+    hasSnapshot, stale, loading: dataLoading, error: dataError } = useFleetPing(range);
   const historyStart = historyBounds?.start;
   const historyEnd = historyBounds?.end;
 
@@ -301,7 +291,7 @@ const PingOverview = memo(() => {
       uuid: node.uuid,
       name: node.name,
       weight: node.weight ?? 0,
-      groups: node.groups,
+      groups: node.groups.map(group => group.id),
     }));
     const { key: sortKey, dir: sortDir } = serverSort;
     servers.sort((a, b) => {
@@ -326,7 +316,7 @@ const PingOverview = memo(() => {
           uuid: line.uuid,
           name: line.serverName,
           weight: nodeData?.weight ?? 0,
-          groups: nodeData?.groups ?? [],
+          groups: nodeData?.groups.map(group => group.id) ?? [],
         });
       }
     }
@@ -345,18 +335,16 @@ const PingOverview = memo(() => {
 
   // 按分组过滤后的服务器节点
   const filteredServerNodes = useMemo(() => {
-    const allLabel = ALL_GROUP;
-    if (selectedGroups.has(allLabel)) return uniqueServerNodes;
+    if (groupFilter === null) return uniqueServerNodes;
     return uniqueServerNodes.filter(server => server.groups.some(group => selectedGroups.has(group)));
-  }, [uniqueServerNodes, selectedGroups]);
+  }, [uniqueServerNodes, selectedGroups, groupFilter]);
 
   const selectableServerUuids = useMemo(() => {
-    const allLabel = ALL_GROUP;
-    const servers = selectedGroups.has(allLabel)
+    const servers = groupFilter === null
       ? sortedAllServerNodes
       : sortedAllServerNodes.filter(server => server.groups.some(group => selectedGroups.has(group)));
     return servers.map((server) => server.uuid);
-  }, [sortedAllServerNodes, selectedGroups]);
+  }, [sortedAllServerNodes, selectedGroups, groupFilter]);
 
   // 可见性状态
   const [hiddenTargets, setHiddenTargets] = useState<Set<number>>(() => new Set());
@@ -442,7 +430,8 @@ const PingOverview = memo(() => {
   }>({});
   useEffect(() => { setTimeRange(null); setBrushIndices({}); }, [range]);
   const [cutPeak, setCutPeak] = useState(enableCutPeak);
-  const [connectBreaks, setConnectBreaks] = useState(enableConnectBreaks);
+  const gapPreference = window.DStatusTheme.preferences.nodeNetworkConnectNulls;
+  const connectBreaks = useHostStore(gapPreference);
   const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
@@ -468,21 +457,13 @@ const PingOverview = memo(() => {
   const chartData = useMemo(() => {
     const sources = Array.from(allPingData, ([sid, data]) => [sid + "_", data.records] as const);
     const rows = pingRows(sources, new Set(activeLineKeys), historyStart, historyEnd);
-    const displayed = cutPeak ? cutPeakValues(rows, activeLineKeys) : rows;
+    const displayed = cutPeak ? smoothPingRows(rows, activeLineKeys) : rows;
     const limit = pingChartMaxPoints || calculateAutoMaxPoints(rows.length, activeLineKeys.length);
     return lttbDownsamplePreservingGaps(displayed, limit, activeLineKeys);
   }, [allPingData, activeLineKeys, historyStart, historyEnd, cutPeak, pingChartMaxPoints]);
 
-  const hasVisiblePingData = useMemo(
-    () =>
-      chartData.some((row) =>
-        activeLineKeys.some((key) => {
-          const value = row[key];
-          return typeof value === "number" && Number.isFinite(value);
-        })
-      ),
-    [chartData, activeLineKeys]
-  );
+  const isolatedPoints = useMemo(() => isolatedChartPoints(chartData, activeLineKeys, connectBreaks, timeRange),
+    [chartData, activeLineKeys, connectBreaks, timeRange]);
 
   // 线条颜色（按服务器分色相，同服务器内按监测节点变化）
   const lineColors = useMemo(() => {
@@ -591,32 +572,12 @@ const PingOverview = memo(() => {
 
   // 每条线的统计信息
   const lineStats = useMemo(() => {
-    return allLines.map((line) => {
-      const pingData = allPingData.get(line.uuid);
-      if (!pingData?.records) {
-        return {
-          ...line,
-          value: null as number | null,
-          time: null as string | null,
-          loss: null,
-          color: lineColors.get(line.key) || "#000",
-        };
-      }
-      // 筛选该任务的记录
-      const { loss, latestValue, latestTime } = calculateTaskStats(
-        pingData.records,
-        line.taskId,
-        timeRange,
-        line.loss
-      );
-      return {
-        ...line,
-        value: latestValue,
-        time: latestTime,
-        loss,
-        color: lineColors.get(line.key) || "#000",
-      };
-    });
+    const byNode = new Map(Array.from(allPingData, ([sid, data]) => [sid, pingTaskStats(data, timeRange)]));
+    return allLines.map(line => ({
+      ...line,
+      ...byNode.get(line.uuid)!.get(line.taskId)!,
+      color: lineColors.get(line.key) || "#000",
+    }));
   }, [allLines, allPingData, timeRange, lineColors]);
 
   // 根据选中的服务器节点和监测节点过滤统计信息，并按服务器排序 + 监测节点排序
@@ -680,6 +641,8 @@ const PingOverview = memo(() => {
     () => allLines.filter(isLineVisible),
     [allLines, isLineVisible]
   );
+
+  const emptyLabel = pingEmptyLabel(filteredLineStats.filter(isLineVisible));
 
   const allVisible =
     visibleMonitorNodes.size === uniqueMonitorNodes.length &&
@@ -760,7 +723,7 @@ const PingOverview = memo(() => {
                 return (
                   <button type="button" aria-pressed={isVisible}
                     key={taskId}
-                    className={`px-3 py-1.5 text-sm cursor-pointer rounded-md transition-all outline-2 outline ${
+                    className={`min-h-11 max-w-full wrap-anywhere px-3 py-1.5 text-sm cursor-pointer rounded-md transition-all outline-2 outline ${
                       isVisible ? "" : "outline-transparent opacity-50"
                     }`}
                     onClick={() => handleToggleMonitorNode(taskId)}
@@ -842,17 +805,17 @@ const PingOverview = memo(() => {
           </CardHeader>
           <CardContent className="pt-0 space-y-3">
             {/* 分组筛选按钮 */}
-            {allGroups.length > 1 && (
+            {groups.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {allGroups.map((group) => {
-                  const isSelected = selectedGroups.has(group);
+                {[null, ...groups].map(group => {
+                  const isSelected = group ? selectedGroups.has(group.id) : groupFilter === null;
                   return (
                     <Button
-                      key={group}
+                      key={group ? `group-${group.id}` : "all"}
                       variant={isSelected ? "secondary" : "ghost"}
                       size="sm"
-                      onClick={() => handleToggleGroup(group)}>
-                      {group === ALL_GROUP ? t("group.all") : group}
+                      onClick={() => handleToggleGroup(group?.id ?? null)}>
+                      {group?.label ?? t("group.all")}
                     </Button>
                   );
                 })}
@@ -870,9 +833,9 @@ const PingOverview = memo(() => {
                   ? lineColors.get(repLine.key)
                   : undefined;
                 return (
-                  <div
+                  <button type="button" aria-pressed={isVisible}
                     key={server.uuid}
-                    className={`px-3 py-1.5 text-sm cursor-pointer rounded-md transition-all outline-2 outline ${
+                    className={`min-h-11 max-w-full wrap-anywhere px-3 py-1.5 text-sm cursor-pointer rounded-md transition-all outline-2 outline ${
                       isVisible ? "" : "outline-transparent opacity-50"
                     }`}
                     onClick={() => handleToggleServer(server.uuid)}
@@ -883,7 +846,7 @@ const PingOverview = memo(() => {
                         : undefined,
                     }}>
                     {server.name}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -907,9 +870,9 @@ const PingOverview = memo(() => {
               {filteredLineStats.map((stat) => {
                 const visible = isLineVisible(stat);
                 return (
-                  <div
+                  <button type="button" aria-pressed={visible}
                     key={stat.key}
-                    className={`h-auto px-3 py-1.5 flex flex-col leading-snug text-center cursor-pointer rounded-md transition-all outline-2 outline ${
+                    className={`min-h-11 max-w-full h-auto px-3 py-1.5 flex flex-col leading-snug text-center cursor-pointer rounded-md transition-all outline-2 outline ${
                       visible ? "" : "outline-transparent opacity-50"
                     }`}
                     onClick={() => handleToggleLine(stat.key)}
@@ -919,13 +882,11 @@ const PingOverview = memo(() => {
                         ? `0 0 8px ${stat.color}`
                         : undefined,
                     }}>
-                    <div className="font-semibold text-xs">{stat.name}</div>
-                    <div className="flex text-xs font-normal">
-                      <span>
-                        {formatLossStat(stat.value, stat.loss, t("node.notAvailable"))}
-                      </span>
-                    </div>
-                  </div>
+                    <span className="wrap-anywhere font-semibold text-xs">{stat.name}</span>
+                    <span className="text-xs font-normal">
+                      {formatLossStat(stat.value, stat.loss, t("node.notAvailable"))}
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -943,11 +904,14 @@ const PingOverview = memo(() => {
             />
           </div>
         )}
-        {dataError && (
+        {dataError && !hasSnapshot && (
           <div className="absolute inset-0 flex items-center justify-center purcarte-blur rounded-lg z-10">
             <p className="text-red-500">{dataError}</p>
           </div>
         )}
+        {hasSnapshot && (stale || dataError) && <p role="status" className="px-4 pt-2 text-sm">
+          {t("displayPrefs.stale")} {dataError}
+        </p>}
         <CardHeader>
           <div className="flex justify-between items-center flex-wrap">
             <div className="flex gap-4 flex-wrap">
@@ -972,7 +936,7 @@ const PingOverview = memo(() => {
                 <Switch
                   id="connect-breaks-overview"
                   checked={connectBreaks}
-                  onCheckedChange={setConnectBreaks}
+                  onCheckedChange={value => gapPreference.set(value)}
                 />
                 <Label htmlFor="connect-breaks-overview">
                   {t("chart.connectBreaks")}
@@ -1061,15 +1025,7 @@ const PingOverview = memo(() => {
                       ? [historyStart, historyEnd]
                       : ["dataMin", "dataMax"])
                   }
-                  tickFormatter={(time) => {
-                    const date = new Date(time);
-                    return date.toLocaleString([], {
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    });
-                  }}
+                  tickFormatter={time => format.dateTime(time / 1000, chartHours <= 24 ? "time" : "date").text}
                   tick={{ fill: "var(--theme-text-muted-color)" }}
                   axisLine={{
                     stroke: "var(--theme-line-muted-color)",
@@ -1090,9 +1046,7 @@ const PingOverview = memo(() => {
                   {...tooltipProps}
                   content={
                     <ScrollableTooltip
-                      labelFormatter={(value: any) =>
-                        lableFormatter(value, chartHours)
-                      }
+                      labelFormatter={(value: number) => format.dateTime(value / 1000, "datetime").text}
                     />
                   }
                 />
@@ -1106,6 +1060,10 @@ const PingOverview = memo(() => {
                       strokeOpacity={0.6}
                     />
                   ))}
+                {isolatedPoints.map(point => (
+                  <ReferenceDot key={point.key + ":" + point.time} x={point.time} y={point.value}
+                    r={3} fill={lineColors.get(point.key)} stroke="none" isFront />
+                ))}
                 {visibleLines.map((line) => (
                   <Line
                     key={line.key}
@@ -1125,15 +1083,7 @@ const PingOverview = memo(() => {
                   height={30}
                   stroke="var(--theme-text-muted-color)"
                   fill="var(--accent-a4)"
-                  tickFormatter={(time) => {
-                    const date = new Date(time);
-                    return date.toLocaleDateString([], {
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    });
-                  }}
+                  tickFormatter={time => format.dateTime(time / 1000, chartHours <= 24 ? "time" : "date").text}
                   onChange={(e: any) => {
                     if (
                       e.startIndex !== undefined &&
@@ -1159,12 +1109,12 @@ const PingOverview = memo(() => {
             </ResponsiveContainer>
           ) : (
             <div className="min-h-90 flex items-center justify-center">
-              <p>{t("pingOverview.noData")}</p>
+              {!dataError && !isLoading && !unavailable && <p role="status">{t(emptyLabel || "pingOverview.noData")}</p>}
             </div>
           )}
-          {!isLoading && !hasVisiblePingData && chartData.length > 0 && (
+          {!isLoading && !dataError && emptyLabel && chartData.length > 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <p>{t("pingOverview.noData")}</p>
+              <p role="status">{t(emptyLabel)}</p>
             </div>
           )}
         </CardContent>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { toThemeNode, toThemeStatus } from "../src/services/api.ts";
+import { listGroups, summarizeNodes } from "../src/services/home-nodes.ts";
+import { createNodeProjector, toThemeNode, toThemeStatus } from "../src/services/api.ts";
 
 // The SDK has already converted stat.cpu.multi to percent and timestamps to seconds.
 const config = { home: { fields: { expireTime: true, uptime: true }, region: { enabled: true } } };
@@ -73,6 +74,47 @@ test("home presentation respects host switches and preserves guest tags", () => 
   assert.equal(detail.regionBadge.flagUrl, "/img/de.svg");
   assert.equal(home.cpu_cores, 2);
   assert.equal(detail.cpu_cores, 4);
-  assert.deepEqual(home.groups, ["EU; West"]);
+  assert.deepEqual(home.groups, frame.groups);
   assert.deepEqual(home.tags, frame.tags);
+});
+
+test("unchanged frames preserve identity within one projection and invalidate on reorder or scope change", () => {
+  const home = createNodeProjector(config, false);
+  const first = home(frame, 0);
+  assert.equal(home(frame, 0), first);
+  const moved = home(frame, 2);
+  assert.equal(moved.weight, 2);
+  assert.notEqual(moved, first);
+  const offline = home({ ...frame, online: false }, 2);
+  assert.equal(offline.stats.online, false);
+  assert.ok(Number.isNaN(offline.stats.cpu));
+  assert.equal(createNodeProjector(config, true)(frame, 0).cpu_cores, 4);
+  const hidden = { home: { ...config.home, fields: { expireTime: false } } };
+  assert.equal(createNodeProjector(hidden, false)(frame, 0).expiry, null);
+});
+
+test("node groups retain IDs across duplicate labels, multiple memberships and renames", () => {
+  const first = project({ ...frame, groups: [{ id: "a", name: "Shared" }, { id: "b", name: "Shared" }] });
+  const second = project({ ...frame, groups: [{ id: "b", name: "Shared" }, { id: "__all__", name: "All" }] });
+  const directory = listGroups([first, second]);
+  assert.deepEqual(directory.map(group => group.label), ["Shared · 1/2", "Shared · 2/2", "All"]);
+  assert.deepEqual(directory.map(group => group.id), ["a", "b", "__all__"]);
+  assert.deepEqual(listGroups([second, first]).map(group => group.label), ["Shared · 2/2", "All", "Shared · 1/2"]);
+  assert.deepEqual(first.groups.map(group => group.name), ["Shared", "Shared"]);
+  assert.deepEqual(first.groups.map(group => group.id), ["a", "b"]);
+  assert.deepEqual(listGroups([project({ ...frame, groups: [{ id: "a", name: "Renamed" }] })]), [{ id: "a", name: "Renamed", label: "Renamed" }]);
+});
+
+test("filtered overview sums online samples per direction and includes local/other regions", () => {
+  const projectHome = createNodeProjector(config, false);
+  const local = projectHome({ ...frame, region: { kind: "local", code: "LO" } }, 0);
+  const other = projectHome({ ...frame, online: false, region: { kind: "other", code: "OT" } }, 1);
+  const unknown = projectHome({ ...frame, region: { kind: "unknown", code: "UNKNOWN" }, net: {} }, 2);
+  assert.deepEqual(summarizeNodes([local, other, unknown]), {
+    onlineCount: 2, totalCount: 3, uniqueRegions: 2,
+    totalTrafficUp: 300, totalTrafficDown: 200, currentSpeedUp: 7, currentSpeedDown: 0,
+  });
+  assert.equal(summarizeNodes([]).currentSpeedDown, 0);
+  assert.ok(Number.isNaN(summarizeNodes([other]).totalTrafficUp));
+  assert.ok(Number.isNaN(summarizeNodes([unknown]).currentSpeedDown));
 });

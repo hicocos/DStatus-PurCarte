@@ -12,7 +12,6 @@ import { Layers } from "lucide-react";
 import { cn } from "@/utils";
 import type { StatsBarProps } from "./types";
 import { useLocale } from "@/config/hooks";
-import { ALL_GROUP } from "@/hooks/useNodeCommons";
 
 export const GroupSelector = memo(
   ({
@@ -31,21 +30,21 @@ export const GroupSelector = memo(
             size="sm"
             className="h-7 shrink-0 rounded-full px-2 text-xs font-semibold">
             <Layers className="mr-1.5 h-3.5 w-3.5" />
-            {selectedGroup === ALL_GROUP ? t("group.all") : selectedGroup}
+            {groups.find(group => group.id === selectedGroup)?.label ?? t("group.all")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center">
           <DropdownMenuLabel>{t("group.selectTitle")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {groups.map((group) => (
+          {[null, ...groups].map(group => (
             <DropdownMenuItem
-              key={group}
+              key={group ? `group-${group.id}` : "all"}
               className={cn(
                 "cursor-pointer text-sm",
-                selectedGroup === group && "bg-secondary/30 font-semibold"
+                selectedGroup === (group?.id ?? null) && "bg-secondary/30 font-semibold"
               )}
-              onSelect={() => onSelectGroup(group)}>
-              {group === ALL_GROUP ? t("group.all") : group}
+              onSelect={() => onSelectGroup(group?.id ?? null)}>
+              {group?.label ?? t("group.all")}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
