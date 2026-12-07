@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "type": "theme",
+  "id": "winter-trio",
+  "name": "岁寒三友",
+  "version": "1.0.0",
+  "description": "DStatus 水墨探针主题，展示节点状态、资源与网络质量。",
+  "author": "hicocos（DStatus 适配），凉心（原主题）",
+  "theme": {
+    "schema": 2,
+    "targets": { "web": ">=2.26.10" },
+    "entry": "dist/index.html",
+    "pages": ["home", "node"]
+  }
+}
