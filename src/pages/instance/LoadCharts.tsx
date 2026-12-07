@@ -39,7 +39,7 @@ const LoadCharts = memo(
   ({ node, range, liveData }: LoadChartsProps) => {
     const [diskRange, setDiskRange] = useState<DiskHistoryRange>("7d");
     const [selectedMount, setMount] = useState("");
-    const { chartData, speedData, diskData, load, speed, disk, mount, loadBounds, speedBounds, diskBounds } =
+    const { chartData, speedData, diskData, load, speed, disk, mounts, selected, loadBounds, speedBounds, diskBounds } =
       useLoadCharts(node.uuid, range, diskRange, selectedMount);
     const hours = LOAD_RANGES.find(option => option.key === range)!.hours;
     const { t } = useLocale();
@@ -114,10 +114,10 @@ const LoadCharts = memo(
         data: diskData, yAxisDomain: [0, 100], yAxisFormatter: (value: number) => `${value}%`,
         value: (
           <div className="flex min-w-0 max-w-full items-center gap-1 sm:max-w-56">
-            {!!disk.data?.series.length && (
-              <select aria-label={t("chart.diskMount")} title={mount} className="h-11 min-w-0 truncate rounded-md border border-(--gray-a5) bg-transparent px-1" value={mount}
+            {mounts.length > 0 && (
+              <select aria-label={t("chart.diskMount")} title={selected?.label} className="h-11 min-w-0 truncate rounded-md border border-(--gray-a5) bg-transparent px-1" value={selected?.key}
                 onChange={event => setMount(event.target.value)}>
-                {disk.data.series.map(series => <option key={series.mount}>{series.mount}</option>)}
+                {mounts.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
               </select>
             )}
             <select aria-label={t("chart.diskRange")} className="h-11 shrink-0 rounded-md border border-(--gray-a5) bg-transparent px-1"

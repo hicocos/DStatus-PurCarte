@@ -1,4 +1,5 @@
 {
+  "trafficDetails": {"title": "流量明細", "monthly": "本月", "period": "本期", "used": "已用流量", "limit": "配額", "today": "今日用量", "reset": "下次重置", "history": "流量歷史", "hour": "每小時", "day": "每日", "month": "每月", "window": "統計時段", "partial": "部分資料"},
   "displayPrefs": {"stale": "連線中斷或資料過期，目前顯示最近一次更新。", "navigation": "站點導覽", "createdValue": "已創造價值", "title": "本機顯示設定", "close": "關閉", "width": "內容寬度", "welcome": "歡迎氣泡", "linear": "線形流量進度條", "reset": "恢復預設"},
   "about": {
     "ai": "Komari 專案的開發過程得到了人工智慧工具的輔助。這些工具被用於執行程式碼生成、重構和除錯等任務，以提高開發效率和程式碼品質。所有由 AI 生成的程式碼和建議都經過了人類開發者的審查與驗證。",
@@ -585,6 +586,9 @@
   },
   "network_speed": "網路速率",
   "node": {
+    "protocol": "網路協定",
+    "periodTraffic": "本期流量",
+    "sinceBoot": "開機累計",
     "_": "節點資訊",
     "cores": "Cores",
     "cpu": "CPU",

@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { Popover, Dialog } from "@radix-ui/themes";
 import { useIsMobile } from "@/hooks/useMobile";
+import { useLocale } from "@/config/hooks";
 
 interface TipsProps {
   size?: string;
@@ -22,52 +23,54 @@ const Tips: React.FC<TipsProps & React.HTMLAttributes<HTMLDivElement>> = ({
   ...props
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLDialogElement | null>(null);
   const isMobile = useIsMobile();
+  const { t } = useLocale();
 
   // determine whether to render a Dialog instead of a Popover
   const isDialog = mode === "dialog" || (mode === "auto" && isMobile);
 
-  const handleInteraction = () => {
-    // toggle when using Dialog (click) or on mobile (click)
-    if (isDialog || isMobile) {
-      setIsOpen(!isOpen);
-    }
+  const changeOpen = (open: boolean) => {
+    // A portal under document.body would be behind an open native dialog and inert.
+    if (open) setPortalContainer(wrapper.current?.closest("dialog") ?? null);
+    setIsOpen(open);
   };
 
   return (
-    <div className="relative inline-block" {...props}>
+    <div ref={wrapper} className="relative inline-block" {...props}>
       {isDialog ? (
-        <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog.Root open={isOpen} onOpenChange={changeOpen}>
           <Dialog.Trigger>
-            <div
-              className={`flex items-center justify-center rounded-full font-bold cursor-pointer `}
-              onClick={handleInteraction}>
+            <button type="button" aria-label={trigger ? undefined : t("common.help")}
+              className="flex items-center justify-center rounded-full font-bold">
               {trigger ?? <Info color={color} size={size} />}
-            </div>
+            </button>
           </Dialog.Trigger>
-          <Dialog.Content>
+          <Dialog.Content container={portalContainer} aria-describedby={undefined}>
             <div className="flex flex-col gap-2">
-              {/* <label className="text-xl font-bold">Tips</label> */}
+              <Dialog.Title className="sr-only">{t("common.help")}</Dialog.Title>
               <div>{children}</div>
             </div>
           </Dialog.Content>
         </Dialog.Root>
       ) : (
-        <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+        <Popover.Root open={isOpen} onOpenChange={changeOpen}>
           <Popover.Trigger>
-            <div
-              className={`flex items-center justify-center rounded-full font-bold cursor-pointer `}
-              onClick={isMobile ? handleInteraction : undefined}
-              onMouseEnter={!isMobile ? () => setIsOpen(true) : undefined}
-              onMouseLeave={!isMobile ? () => setIsOpen(false) : undefined}>
+            <button type="button" aria-label={trigger ? undefined : t("common.help")}
+              className="flex max-w-full items-center justify-center rounded-full font-bold"
+              onMouseEnter={!isMobile ? () => changeOpen(true) : undefined}
+              onMouseLeave={!isMobile ? () => changeOpen(false) : undefined}>
               {trigger ?? <Info color={color} size={size} />}
-            </div>
+            </button>
           </Popover.Trigger>
           <Popover.Content
+            container={portalContainer}
+            aria-label={t("common.help")}
             side={side}
             sideOffset={5}
-            onMouseEnter={!isMobile ? () => setIsOpen(true) : undefined}
-            onMouseLeave={!isMobile ? () => setIsOpen(false) : undefined}
+            onMouseEnter={!isMobile ? () => changeOpen(true) : undefined}
+            onMouseLeave={!isMobile ? () => changeOpen(false) : undefined}
             className="purcarte-blur theme-card-style z-50"
             style={{
               minWidth: isMobile ? "12rem" : "16rem",

@@ -10,7 +10,8 @@ export function lttbDownsample<T extends { time: number; [key: string]: any }>(
   valueKeys: string[]
 ): T[] {
   const len = data.length;
-  if (targetPoints >= len || targetPoints <= 2) return data;
+  if (targetPoints >= len || targetPoints <= 0) return data;
+  if (targetPoints <= 2) return [data[0], data[len - 1]];
 
   const result: T[] = [data[0]]; // 始终保留第一个点
   const bucketSize = (len - 2) / (targetPoints - 2);
@@ -19,18 +20,10 @@ export function lttbDownsample<T extends { time: number; [key: string]: any }>(
 
   for (let i = 0; i < targetPoints - 2; i++) {
     // 当前桶范围
-    const bucketStart = Math.floor((i + 1) * bucketSize) + 1;
-    const bucketEnd = Math.min(
-      Math.floor((i + 2) * bucketSize) + 1,
-      len - 1
-    );
-
-    // 下一个桶的平均值 (用于三角计算)
-    const nextBucketStart = Math.floor((i + 2) * bucketSize) + 1;
-    const nextBucketEnd = Math.min(
-      Math.floor((i + 3) * bucketSize) + 1,
-      len - 1
-    );
+    const bucketStart = Math.floor(i * bucketSize) + 1;
+    const bucketEnd = Math.min(Math.floor((i + 1) * bucketSize) + 1, len - 1);
+    const nextBucketStart = bucketEnd;
+    const nextBucketEnd = Math.min(Math.floor((i + 2) * bucketSize) + 1, len);
 
     let avgX = 0;
     let avgY = 0;
@@ -97,15 +90,19 @@ export function lttbDownsamplePreservingGaps<
     for (let i = 0; i < len; i++) {
       const value = data[i][key];
       if (typeof value === "number" && Number.isFinite(value)) {
+        if (previous === "gap") required.add(i);
         previous = "value";
       } else if (value === null) {
-        if (previous === "value") required.add(i);
+        if (previous === "value") {
+          required.add(i - 1);
+          required.add(i);
+        }
         previous = "gap";
       }
     }
   }
 
-  let requiredIndices = Array.from(required).sort((a, b) => a - b);
+  const requiredIndices = Array.from(required).sort((a, b) => a - b);
   if (requiredIndices.length >= targetPoints) {
     return requiredIndices.map((index) => data[index]);
   }
@@ -120,7 +117,6 @@ export function lttbDownsamplePreservingGaps<
 
   return Array.from(required)
     .sort((a, b) => a - b)
-    .slice(0, targetPoints)
     .map((index) => data[index]);
 }
 

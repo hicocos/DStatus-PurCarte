@@ -4,9 +4,17 @@
 
 ## 安装
 
-1. 下载 [purcarte-plus-1.1.0.zip](downloads/purcarte-plus-1.1.0.zip)。
+1. 下载 [purcarte-plus-1.2.0.zip](downloads/purcarte-plus-1.2.0.zip)。
 2. 使用支持主题 SDK 0.4 的 DStatus 主控（Web 2.26.10 或以上）。在后台「插件」里选择「上传自制主题」，上传 ZIP。
 3. 点击「预览」，检查首页、节点详情和网络质量，再按需「启用」。浏览器访问 `?ds_theme=off` 可以查看原前台。
+
+## v1.2.0 更新
+
+- 手机点节点卡片的 ⓘ，详情从底部展开。面板使用实色底，关闭键固定，详情可以独立滚动。宽屏保留居中弹窗。手机显示设置也使用独立面板。
+- 节点预览按需读取该节点的访客详情。开机累计与本期流量分开展示，网速跟随主控单位。零值、未采样、离线、未启用 SWAP 和不限流量分别显示。
+- 完整节点页新增「流量明细」。可以查看主控提供的月度或账期视图、今日用量和下次重置，展开历史可按小时、日、月查看上下行。时段按主控给出的边界和时区显示。
+- 延迟图沿用 SDK 的采样时间、缺口和可选范围。同名探测目标可以单独选择。磁盘历史优先用公开挂载 ID 关联分区，同名挂载也能分别切换。
+- 已安装旧版的站点需要在 DStatus 后台上传并启用新版 ZIP。GitHub 主分支更新后，主控仍会继续提供当前启用的主题版本。
 
 ## v1.1.0 更新
 
@@ -28,11 +36,13 @@
 
 ```sh
 corepack yarn install --frozen-lockfile
-DSTATUS_TARGET=http://127.0.0.1:5555 npm run dev
+npm test
+npm run lint
 npm run pack
+DSTATUS_TARGET=http://127.0.0.1:5555 npm run dev
 ```
 
-`downloads/` 中的 ZIP 根目录包含 `manifest.json` 和 `dist/`。SDK 由宿主注入，直接双击 HTML 无法加载面板数据。
+`downloads/` 中的 ZIP 根目录包含 `manifest.json` 和 `dist/`。SDK 由宿主注入，直接双击 HTML 无法加载面板数据。可选浏览器回归见 [scripts/test-node-preview.py](scripts/test-node-preview.py)，脚本开头列出依赖和运行命令。
 
 ## 来源与许可
 

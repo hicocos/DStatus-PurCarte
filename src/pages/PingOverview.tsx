@@ -1,3 +1,4 @@
+import { pingRows } from "@/services/ping-series";
 import { useHostStore } from "@/hooks/useHostStore";
 import { memo, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,6 @@ import { useNodeData } from "@/contexts/NodeDataContext";
 import {
   cutPeakValues,
   calculateTaskStats,
-  interpolateNullsLinear,
-  insertSeriesGapRows,
 } from "@/utils/RecordHelper";
 import { useAppConfig } from "@/config";
 import { ScrollableTooltip } from "@/components/ui/tooltip";
@@ -53,7 +52,7 @@ import {
   lttbDownsamplePreservingGaps,
   calculateAutoMaxPoints,
 } from "@/utils/downsample";
-import { PING_HOURS, useFleetPing, formatLossStat } from "@/services/dstatus-history";
+import { PING_HOURS, useFleetPing, formatLossStat, useNetworkRanges } from "@/services/dstatus-history";
 
 // 排序类型定义
 type ServerSortKey = "weight" | "name";
@@ -168,46 +167,25 @@ const PingOverview = memo(() => {
     return [ALL_GROUP, ...groups];
   }, [getGroups]);
 
-  const [selectedGroups, setSelectedGroups] = useState<Set<string>>(new Set());
-
-  // 默认选中所有分组
-  useEffect(() => {
-    if (allGroups.length > 0) {
-      setSelectedGroups((prev) => {
-        if (prev.size === 0) return new Set(allGroups);
-        return prev;
-      });
-    }
-  }, [allGroups]);
+  // Null follows the live group directory. An intentionally empty selection
+  // must stay empty when the SDK publishes a new snapshot.
+  const [groupFilter, setGroupFilter] = useState<Set<string> | null>(null);
+  const selectedGroups = useMemo(() => groupFilter === null ? new Set(allGroups)
+    : new Set(allGroups.filter(group => groupFilter.has(group))), [allGroups, groupFilter]);
 
   const handleToggleGroup = (group: string) => {
-    setSelectedGroups((prev) => {
-      const next = new Set(prev);
-      if (group === ALL_GROUP) {
-        // 点击"所有"：如果已全选则取消全选，否则全选
-        if (next.size === allGroups.length) {
-          next.clear();
-        } else {
-          allGroups.forEach((g) => next.add(g));
-        }
-      } else {
-        if (next.has(group)) {
-          next.delete(group);
-          next.delete(ALL_GROUP);
-        } else {
-          next.add(group);
-          // 检查是否所有非"所有"的分组都选中了
-          const nonAllGroups = allGroups.filter((g) => g !== ALL_GROUP);
-          if (nonAllGroups.every((g) => next.has(g))) {
-            next.add(ALL_GROUP);
-          }
-        }
-      }
-      return next;
-    });
+    if (group === ALL_GROUP) {
+      setGroupFilter(groupFilter === null ? new Set() : null);
+      return;
+    }
+    const next = new Set(selectedGroups);
+    next.delete(ALL_GROUP);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    setGroupFilter(next.size === allGroups.length - 1 ? null : next);
   };
 
-  const ranges = useHostStore(window.DStatusTheme.networkQuality.ranges)?.available ?? [];
+  const { available: ranges, unavailable } = useNetworkRanges();
   const router = window.DStatusTheme.router;
   const route = useHostStore(router.route);
   const range = ranges.find(key => key === route.params.query?.range) ?? ranges[0];
@@ -239,16 +217,9 @@ const PingOverview = memo(() => {
     return lines.sort((a, b) => a.key.localeCompare(b.key));
   }, [nodes, allPingData]);
 
-  // 去重的监测节点（按任务名）+ 基于后台配置排序
   const uniqueMonitorNodes = useMemo(() => {
-    // 收集去重的监测节点信息（name + taskId）
-    const taskMap = new Map<string, number>(); // name → taskId
-    for (const line of allLines) {
-      if (!taskMap.has(line.taskName)) {
-        taskMap.set(line.taskName, line.taskId);
-      }
-    }
-    const arr = Array.from(taskMap.entries()).map(([name, taskId]) => ({ name, taskId }));
+    const taskNames = new Map(allLines.map(line => [line.taskId, line.taskName]));
+    const arr = Array.from(taskNames, ([taskId, name]) => ({ taskId, name }));
 
     // 构建 admin API 数据查找表（用于 target/type/weight 排序）
     const adminTaskMap = new Map<number, PingTaskFull>();
@@ -322,7 +293,7 @@ const PingOverview = memo(() => {
       arr.sort((a, b) => a.taskId - b.taskId);
     }
 
-    return arr.map((item) => item.name);
+    return arr;
   }, [allLines, monitorNodeSortMode, monitorNodeCustomOrder, pingTasksFull]);
 
   const sortedAllServerNodes = useMemo(() => {
@@ -330,7 +301,7 @@ const PingOverview = memo(() => {
       uuid: node.uuid,
       name: node.name,
       weight: node.weight ?? 0,
-      group: node.group ?? "",
+      groups: node.groups,
     }));
     const { key: sortKey, dir: sortDir } = serverSort;
     servers.sort((a, b) => {
@@ -345,7 +316,7 @@ const PingOverview = memo(() => {
 
   // 去重的服务器节点 + 排序
   const uniqueServerNodes = useMemo(() => {
-    const servers: { uuid: string; name: string; weight: number; group: string }[] = [];
+    const servers: { uuid: string; name: string; weight: number; groups: string[] }[] = [];
     const seen = new Set<string>();
     for (const line of allLines) {
       if (!seen.has(line.uuid)) {
@@ -355,7 +326,7 @@ const PingOverview = memo(() => {
           uuid: line.uuid,
           name: line.serverName,
           weight: nodeData?.weight ?? 0,
-          group: nodeData?.group ?? "",
+          groups: nodeData?.groups ?? [],
         });
       }
     }
@@ -376,62 +347,24 @@ const PingOverview = memo(() => {
   const filteredServerNodes = useMemo(() => {
     const allLabel = ALL_GROUP;
     if (selectedGroups.has(allLabel)) return uniqueServerNodes;
-    return uniqueServerNodes.filter((s) => {
-      if (!s.group && selectedGroups.size > 0) return false;
-      if (!s.group) return false;
-
-      const nodeGroups = s.group.split(";").map(g => g.trim());
-      // 只要该节点的任意一个分组被选中，就展示
-      return nodeGroups.some(g => selectedGroups.has(g));
-    });
+    return uniqueServerNodes.filter(server => server.groups.some(group => selectedGroups.has(group)));
   }, [uniqueServerNodes, selectedGroups]);
 
   const selectableServerUuids = useMemo(() => {
     const allLabel = ALL_GROUP;
     const servers = selectedGroups.has(allLabel)
       ? sortedAllServerNodes
-      : sortedAllServerNodes.filter((server) => {
-          if (!server.group && selectedGroups.size > 0) return false;
-          if (!server.group) return false;
-          const nodeGroups = server.group.split(";").map((g) => g.trim());
-          return nodeGroups.some((group) => selectedGroups.has(group));
-        });
+      : sortedAllServerNodes.filter(server => server.groups.some(group => selectedGroups.has(group)));
     return servers.map((server) => server.uuid);
   }, [sortedAllServerNodes, selectedGroups]);
 
   // 可见性状态
-  const [visibleMonitorNodes, setVisibleMonitorNodes] = useState<Set<string>>(
-    new Set()
-  );
-  const [visibleServers, setVisibleServers] = useState<Set<string>>(
-    new Set()
-  );
-  const hasInitializedMonitorSelectionRef = useRef(false);
+  const [hiddenTargets, setHiddenTargets] = useState<Set<number>>(() => new Set());
+  const visibleMonitorNodes = useMemo(() => new Set(uniqueMonitorNodes
+    .map(node => node.taskId).filter(id => !hiddenTargets.has(id))), [uniqueMonitorNodes, hiddenTargets]);
+  const [visibleServers, setVisibleServers] = useState<Set<string>>(new Set());
   const hasInitializedServerSelectionRef = useRef(false);
-  const knownMonitorNodesRef = useRef<Set<string>>(new Set());
   const knownServerNodesRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (uniqueMonitorNodes.length === 0) return;
-
-    const knownNames = new Set(uniqueMonitorNodes);
-    const previousKnownNames = knownMonitorNodesRef.current;
-    setVisibleMonitorNodes((prev) => {
-      if (!hasInitializedMonitorSelectionRef.current) {
-        hasInitializedMonitorSelectionRef.current = true;
-        return new Set(uniqueMonitorNodes);
-      }
-
-      const next = new Set([...prev].filter((name) => knownNames.has(name)));
-      uniqueMonitorNodes.forEach((name) => {
-        if (!previousKnownNames.has(name)) {
-          next.add(name);
-        }
-      });
-      return next;
-    });
-    knownMonitorNodesRef.current = knownNames;
-  }, [uniqueMonitorNodes]);
 
   useEffect(() => {
     if (sortedAllServerNodes.length === 0) return;
@@ -478,9 +411,9 @@ const PingOverview = memo(() => {
   const [hiddenLines, setHiddenLines] = useState<Set<string>>(new Set());
 
   const isLineVisible = useCallback(
-    (line: Pick<CombinedLineInfo, "taskName" | "uuid" | "key">) => {
+    (line: Pick<CombinedLineInfo, "taskId" | "uuid" | "key">) => {
       return (
-        visibleMonitorNodes.has(line.taskName) &&
+        visibleMonitorNodes.has(line.taskId) &&
         visibleServers.has(line.uuid) &&
         displayedServerUuids.has(line.uuid) &&
         !hiddenLines.has(line.key)
@@ -532,184 +465,13 @@ const PingOverview = memo(() => {
     [activeLines]
   );
 
-  const activeLineKeySet = useMemo(
-    () => new Set(activeLineKeys),
-    [activeLineKeys]
-  );
-
-  // 合并所有记录到统一时间线
-  const midData = useMemo(() => {
-    if (allPingData.size === 0 && historyStart === undefined) return [];
-
-    // 计算最小间隔用于容差
-    const intervals = activeLines
-      .map((l) => l.interval)
-      .filter((v) => typeof v === "number" && v > 0);
-    const fallbackIntervalSec = intervals.length
-      ? Math.min(...intervals)
-      : 60;
-
-    const toleranceMs = Math.min(
-      6000,
-      Math.max(800, Math.floor(fallbackIntervalSec * 1000 * 0.25))
-    );
-
-    // 使用分桶匹配替代线性扫描 O(n*m) -> O(n)
-    const bucketSize = toleranceMs * 2;
-    const grouped: Record<number, any> = {};
-    const bucketToAnchor = new Map<number, number>();
-
-    for (const [uuid, pingData] of allPingData.entries()) {
-      if (!pingData?.records) continue;
-      for (const rec of pingData.records) {
-        const lineKey = `${uuid}_${rec.task_id}`;
-        if (!activeLineKeySet.has(lineKey)) continue;
-
-        const ts = new Date(rec.time).getTime();
-        const bucket = Math.floor(ts / bucketSize);
-
-        // 检查当前桶和相邻桶
-        let anchor: number | null = null;
-        for (const b of [bucket - 1, bucket, bucket + 1]) {
-          const candidate = bucketToAnchor.get(b);
-          if (candidate !== undefined && Math.abs(candidate - ts) <= toleranceMs) {
-            anchor = candidate;
-            break;
-          }
-        }
-
-        const use = anchor ?? ts;
-        if (!grouped[use]) {
-          grouped[use] = { time: new Date(use).toISOString(), __ts: use };
-          if (anchor === null) {
-            bucketToAnchor.set(bucket, use);
-          }
-        }
-        grouped[use][lineKey] =
-          typeof rec.value === "number" &&
-          Number.isFinite(rec.value) &&
-          rec.value >= 0
-            ? rec.value
-            : null;
-      }
-    }
-
-    if (historyStart !== undefined && historyEnd !== undefined) {
-      for (const time of [historyStart, historyEnd]) {
-        if (!grouped[time]) {
-          grouped[time] = {
-            time: new Date(time).toISOString(),
-            __ts: time,
-            __rangeAnchor: true,
-          };
-        }
-      }
-    }
-
-    const merged = Object.values(grouped).sort(
-      (a: any, b: any) => a.__ts - b.__ts
-    );
-
-    if (!merged.length) return [];
-
-    const lastTs = (merged as any[])[(merged as any[]).length - 1].__ts;
-    const fromTs = historyStart ?? lastTs - chartHours * 3600_000;
-    const toTs = historyEnd ?? Infinity;
-    let startIdx = 0;
-    for (let i = 0; i < (merged as any[]).length; i++) {
-      if ((merged as any[])[i].__ts >= fromTs) {
-        startIdx = Math.max(0, i - 1);
-        break;
-      }
-    }
-    return (merged as any[]).slice(startIdx).filter((row) => row.__ts <= toTs);
-  }, [
-    allPingData,
-    activeLines,
-    activeLineKeySet,
-    chartHours,
-    historyStart,
-    historyEnd,
-  ]);
-
-  // 图表数据处理
   const chartData = useMemo(() => {
-    let full = midData;
-    if (!full.length) return [];
-
-    const keys = activeLineKeys;
-    if (!keys.length) {
-      return full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-    }
-    const intervalByKey = new Map(
-      activeLines.map((line) => [
-        line.key,
-        Math.max(30, Number(line.interval) || 60) * 1000,
-      ])
-    );
-    full = insertSeriesGapRows(full, intervalByKey, 1.5);
-
-    const autoMax = calculateAutoMaxPoints(full.length, keys.length);
-    const effectiveMax = pingChartMaxPoints > 0 ? pingChartMaxPoints : autoMax;
-    const preProcessMax =
-      effectiveMax > 0 ? Math.min(full.length, effectiveMax * 4) : 0;
-
-    if (preProcessMax > 0 && full.length > preProcessMax) {
-      const withTs = full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-      full = lttbDownsamplePreservingGaps(withTs, preProcessMax, keys);
-    }
-
-    if (cutPeak) {
-      full = cutPeakValues(full, keys);
-    }
-
-    // 使用 Uint8Array 替代 Set<string> 标记 null 值（避免字符串拼接开销）
-    const keyCount = keys.length;
-    const preservedNulls = new Uint8Array(full.length * keyCount);
-    for (let i = 0; i < full.length; i++) {
-      for (let ki = 0; ki < keyCount; ki++) {
-        if (full[i][keys[ki]] === null) {
-          preservedNulls[i * keyCount + ki] = 1;
-        }
-      }
-    }
-
-    full = interpolateNullsLinear(full, keys, {
-      maxGapMultiplier: 6,
-      minCapMs: 2 * 60_000,
-      maxCapMs: 30 * 60_000,
-    });
-
-    // 恢复原始 null 值
-    for (let i = 0; i < full.length; i++) {
-      for (let ki = 0; ki < keyCount; ki++) {
-        if (preservedNulls[i * keyCount + ki] === 1) {
-          full[i][keys[ki]] = null;
-        }
-      }
-    }
-
-    // 自动智能降采样：优先用户配置，否则自动计算
-    if (effectiveMax > 0 && full.length > effectiveMax) {
-      // 先转换时间戳，再用 LTTB 降采样
-      const withTs = full.map((d: any) => ({
-        ...d,
-        time: d.__ts ?? new Date(d.time).getTime(),
-      }));
-      return lttbDownsamplePreservingGaps(withTs, effectiveMax, keys);
-    }
-
-    return full.map((d: any) => ({
-      ...d,
-      time: d.__ts ?? new Date(d.time).getTime(),
-    }));
-  }, [midData, cutPeak, activeLineKeys, activeLines, pingChartMaxPoints]);
+    const sources = Array.from(allPingData, ([sid, data]) => [sid + "_", data.records] as const);
+    const rows = pingRows(sources, new Set(activeLineKeys), historyStart, historyEnd);
+    const displayed = cutPeak ? cutPeakValues(rows, activeLineKeys) : rows;
+    const limit = pingChartMaxPoints || calculateAutoMaxPoints(rows.length, activeLineKeys.length);
+    return lttbDownsamplePreservingGaps(displayed, limit, activeLineKeys);
+  }, [allPingData, activeLineKeys, historyStart, historyEnd, cutPeak, pingChartMaxPoints]);
 
   const hasVisiblePingData = useMemo(
     () =>
@@ -748,13 +510,13 @@ const PingOverview = memo(() => {
   }, [allLines]);
 
   // 切换处理函数
-  const handleToggleMonitorNode = (name: string) => {
-    setVisibleMonitorNodes((prev) => {
+  const handleToggleMonitorNode = (id: number) => {
+    setHiddenTargets((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
+      if (next.has(id)) {
+        next.delete(id);
       } else {
-        next.add(name);
+        next.add(id);
       }
       return next;
     });
@@ -774,9 +536,9 @@ const PingOverview = memo(() => {
 
   const handleToggleAllMonitorNodes = () => {
     if (visibleMonitorNodes.size === uniqueMonitorNodes.length) {
-      setVisibleMonitorNodes(new Set());
+      setHiddenTargets(new Set(uniqueMonitorNodes.map(node => node.taskId)));
     } else {
-      setVisibleMonitorNodes(new Set(uniqueMonitorNodes));
+      setHiddenTargets(new Set());
     }
   };
 
@@ -863,7 +625,7 @@ const PingOverview = memo(() => {
       (stat) =>
         visibleServers.has(stat.uuid) &&
         displayedServerUuids.has(stat.uuid) &&
-        visibleMonitorNodes.has(stat.taskName)
+        visibleMonitorNodes.has(stat.taskId)
     );
 
     // 构建服务器排序索引（复用 filteredServerNodes 的顺序）
@@ -871,8 +633,7 @@ const PingOverview = memo(() => {
     filteredServerNodes.forEach((s, i) => serverOrderMap.set(s.uuid, i));
 
     // 构建监测节点排序索引（复用 uniqueMonitorNodes 的顺序）
-    const monitorOrderMap = new Map<string, number>();
-    uniqueMonitorNodes.forEach((name, i) => monitorOrderMap.set(name, i));
+    const monitorOrderMap = new Map(uniqueMonitorNodes.map((node, i) => [node.taskId, i]));
 
     filtered.sort((a, b) => {
       // 优先按服务器节点排序规则
@@ -881,8 +642,8 @@ const PingOverview = memo(() => {
       if (serverCmp !== 0) return serverCmp;
       // 其次按监测节点排序规则
       return (
-        (monitorOrderMap.get(a.taskName) ?? 0) -
-        (monitorOrderMap.get(b.taskName) ?? 0)
+        (monitorOrderMap.get(a.taskId) ?? 0) -
+        (monitorOrderMap.get(b.taskId) ?? 0)
       );
     });
 
@@ -897,14 +658,14 @@ const PingOverview = memo(() => {
     const noneHidden = hiddenLines.size === 0;
 
     if (allMonitorSelected && allServersSelected && noneHidden) {
-      setVisibleMonitorNodes(new Set());
+      setHiddenTargets(new Set(uniqueMonitorNodes.map(node => node.taskId)));
       setVisibleServers((prev) => {
         const next = new Set(prev);
         filteredServerUuids.forEach((uuid) => next.delete(uuid));
         return next;
       });
     } else {
-      setVisibleMonitorNodes(new Set(uniqueMonitorNodes));
+      setHiddenTargets(new Set());
       setVisibleServers((prev) => {
         const next = new Set(prev);
         filteredServerUuids.forEach((uuid) => next.add(uuid));
@@ -944,7 +705,7 @@ const PingOverview = memo(() => {
             className="flex-shrink-0"
             variant="outline"
             size="icon"
-            aria-label="首页"
+            aria-label={t("go_to_home")}
             onClick={() => window.DStatusTheme.router.navigate(window.DStatusTheme.router.href("home"))}>
             <ArrowLeft />
           </Button>
@@ -958,9 +719,9 @@ const PingOverview = memo(() => {
       <div className="flex flex-col items-center w-full space-y-4">
         <Card className={`justify-center p-2 ${isMobile ? "w-full" : ""}`}>
           <div className="flex space-x-2 overflow-x-auto whitespace-nowrap">
-            {ranges.length === 0 && <span>{t("pingOverview.noData")}</span>}
+            {ranges.length === 0 && <span role="status">{unavailable || t("pingOverview.noData")}</span>}
             {ranges.map(option => (
-              <Button key={option} size="sm" variant={option === range ? "default" : "ghost"}
+              <Button key={option} size="sm" className="h-11" aria-pressed={option === range} variant={option === range ? "default" : "ghost"}
                 onClick={() => { router.navigate(router.href("network-quality", { query: { range: option } })); }}>
                 {option}
               </Button>
@@ -989,20 +750,20 @@ const PingOverview = memo(() => {
           </CardHeader>
           <CardContent className="pt-0">
             <div className="flex flex-wrap gap-2">
-              {uniqueMonitorNodes.map((name) => {
-                const isVisible = visibleMonitorNodes.has(name);
+              {uniqueMonitorNodes.map(({taskId, name}) => {
+                const isVisible = visibleMonitorNodes.has(taskId);
                 // 取一条代表性线条用于颜色
-                const repLine = allLines.find((l) => l.taskName === name);
+                const repLine = allLines.find((line) => line.taskId === taskId);
                 const color = repLine
                   ? lineColors.get(repLine.key)
                   : undefined;
                 return (
-                  <div
-                    key={name}
+                  <button type="button" aria-pressed={isVisible}
+                    key={taskId}
                     className={`px-3 py-1.5 text-sm cursor-pointer rounded-md transition-all outline-2 outline ${
                       isVisible ? "" : "outline-transparent opacity-50"
                     }`}
-                    onClick={() => handleToggleMonitorNode(name)}
+                    onClick={() => handleToggleMonitorNode(taskId)}
                     style={{
                       outlineColor: isVisible ? color : undefined,
                       boxShadow: isVisible
@@ -1010,7 +771,7 @@ const PingOverview = memo(() => {
                         : undefined,
                     }}>
                     {name}
-                  </div>
+                  </button>
                 );
               })}
             </div>

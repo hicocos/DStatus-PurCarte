@@ -14,12 +14,11 @@ export const formatPercent = (percentage: number) =>
 // Helper function to format bytes
 export const formatBytes = (bytes: number, isSpeed = false, decimals = 2) => {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
-  if (bytes === 0) return isSpeed ? "0 B/s" : "0 B";
+  if (isSpeed) return window.DStatusTheme.format.speed(bytes).text;
+  if (bytes === 0) return "0 B";
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
-  const sizes = isSpeed
-    ? ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"]
-    : ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
+  const sizes = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
 
   let i = Math.max(0, Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k))));
   let value = bytes / Math.pow(k, i);
