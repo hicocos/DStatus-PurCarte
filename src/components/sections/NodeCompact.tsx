@@ -1,17 +1,13 @@
 import { memo } from "react";
-import { formatPercent } from "@/utils/formatHelper";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOSImage } from "@/utils";
 import type { NodeData } from "@/types/node";
 
-import {
-  CpuIcon,
-  MemoryStickIcon,
-  HardDriveIcon,
-  Info,
-} from "lucide-react";
+import { Info } from "lucide-react";
 import Flag from "./Flag";
 import { Tag } from "../ui/tag";
+import { NodeCardLatency } from "./NodeCardLatency";
+import { NodeCardResources } from "./NodeCardResources";
 import { NodeCardLoad, NodeCardNetwork, NodeCardTimes } from "./NodeCardMetrics";
 import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { useLocale } from "@/config/hooks";
@@ -50,23 +46,16 @@ interface NodeCompactProps {
 }
 
 export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: NodeCompactProps) {
-  const {
-    stats,
-    isConfirmedOffline,
-    tagList,
-    cpuUsage,
-    memUsage,
-    diskUsage,
-    load,
-    expired_at,
-  } = useNodeCommons(node);
+  const current = useNodeCommons(node);
+  const { stats, isConfirmedOffline, tagList, load, expired_at } = current;
+  const { localSettings, compactExpiredAtDisplay, compactUptimeDisplay, selectTrafficProgressStyle } = useAppConfig();
+  const { cardDisplay } = localSettings;
   const { t } = useLocale();
-  const { compactExpiredAtDisplay, compactUptimeDisplay, selectTrafficProgressStyle } = useAppConfig();
 
   return (
     <Card
       data-card-type="compact"
-      className={`flex flex-col mx-auto w-full max-w-sm ${
+      className={`node-monitor-card flex flex-col mx-auto w-full max-w-sm ${
         isConfirmedOffline
           ? "striped-bg-red-translucent-diagonal ring-2 ring-red-500/50"
           : ""
@@ -91,25 +80,13 @@ export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: No
           <Info className="size-4" />
         </button>}
       </CardHeader>
-      <CardContent className="grid content-start gap-2 text-xs tabular-nums">
-        {tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <CpuIcon className="size-4 text-blue-600" />
-            <span>{formatPercent(cpuUsage)}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <MemoryStickIcon className="size-4 text-green-600" />
-            <span>{formatPercent(memUsage)}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <HardDriveIcon className="size-4 text-red-600" />
-            <span>{formatPercent(diskUsage)}</span>
-          </div>
-        </div>
-        <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />
-        <NodeCardLoad load={load} />
-        <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={compactExpiredAtDisplay} uptimeMode={compactUptimeDisplay} />
+      <CardContent className="node-card-body">
+        {cardDisplay.tags && tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
+        <NodeCardResources node={node} current={current} compact />
+        {cardDisplay.network && <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />}
+        <NodeCardLatency sid={node.uuid} />
+        {cardDisplay.load && <NodeCardLoad load={load} />}
+        {cardDisplay.time && <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={compactExpiredAtDisplay} uptimeMode={compactUptimeDisplay} />}
       </CardContent>
     </Card>
   );

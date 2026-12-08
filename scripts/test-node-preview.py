@@ -12,7 +12,7 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 
-def check_settings(page, width, height):
+def check_settings(page, card, width, height):
     opener = page.get_by_role("button", name="本机显示设置", exact=True)
     opener.click()
     mobile = width < 768
@@ -36,7 +36,15 @@ def check_settings(page, width, height):
     opener.click()
     expect(slider).to_have_value("98")
     expect(switch).to_be_checked(checked=not original)
+    disclosure = panel.get_by_role("button", name="卡片显示", exact=True)
+    disclosure.click()
+    checkbox = panel.get_by_role("checkbox", name="网速与流量", exact=True)
+    expect(checkbox).to_be_checked()
+    checkbox.uncheck()
+    expect(card.locator('[data-section="traffic"]')).to_have_count(0)
     panel.get_by_role("button", name="恢复默认").click()
+    expect(checkbox).to_be_checked()
+    expect(card.locator('[data-section="traffic"]')).to_have_count(1)
     expect(slider).to_have_value("85")
     if mobile:
         page.mouse.click(2, 2)
@@ -104,7 +112,7 @@ def check(browser, url, node, width, height, scheme):
         opener.click()
         close.click()
         dialog.wait_for(state="hidden")
-        check_settings(page, width, height)
+        check_settings(page, card, width, height)
         print(f"PASS {width}x{height} {scheme}, detail scrolled {distance}px")
     finally:
         context.close()

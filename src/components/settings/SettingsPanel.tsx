@@ -1,7 +1,9 @@
-import { AlignHorizontalDistributeCenter, ChartNoAxesGantt, MessageCircle, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { AlignHorizontalDistributeCenter, ChartNoAxesGantt, ChevronDown, Layers3, MessageCircle, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { useAppConfig } from "@/config";
-import { localDefaults } from "@/config/ConfigProvider";
+import { cardSections, localDefaults, toggleCardTarget } from "@/config/card-display";
+import { useHomeLatencyTargets } from "@/contexts/HomeLatencyContext";
+import { useHostStore } from "@/hooks/useHostStore";
 import { useLocale } from "@/config/hooks";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useTheme } from "@/hooks/useTheme";
@@ -14,6 +16,67 @@ function isBackdrop(event: MouseEvent<HTMLDialogElement> | PointerEvent<HTMLDial
   if (event.target !== event.currentTarget) return false;
   const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
   return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+
+function CardDisplayOptions() {
+  const { t } = useLocale();
+  const { localSettings, saveLocalSettings } = useAppConfig();
+  const { cardDisplay } = localSettings;
+  const site = useHostStore(window.DStatusTheme.configuration);
+  const config = site.availability === "ok" && site.data?.pageAccess.home.availability === "ok" ? site.data : null;
+  const targets = useHomeLatencyTargets();
+  const fields = config?.home.fields;
+  const available = {
+    tags: true,
+    hardware: fields?.resourceValues,
+    resources: true,
+    network: true,
+    load: true,
+    time: fields?.uptime || fields?.expireTime,
+    latency: config?.home.networkHasTargets && fields?.latency,
+  };
+  const update = (change: Partial<typeof cardDisplay>) => {
+    saveLocalSettings({ ...localSettings, cardDisplay: { ...cardDisplay, ...change } });
+  };
+  return <div className="prefs-card-options">
+    <div className="prefs-card-fields">
+      {cardSections.filter(key => available[key]).map(key => (
+        <label key={key} className="prefs-card-field">
+          <input type="checkbox" checked={cardDisplay[key]} onChange={event => update({ [key]: event.target.checked })} />
+          <span>{t(`cardDisplay.${key}`)}</span>
+        </label>
+      ))}
+    </div>
+    {available.latency && cardDisplay.latency && targets.length > 0 && (
+      <fieldset className="prefs-targets">
+        <legend>{t("cardDisplay.targets")}</legend>
+        <div>
+          <button type="button" aria-pressed={cardDisplay.targetIds === null} onClick={() => update({ targetIds: null })}>
+            {t("cardDisplay.allTargets")}
+          </button>
+          {targets.map(target => (
+            <button key={target.id} type="button" aria-pressed={cardDisplay.targetIds?.includes(target.id) ?? false}
+              onClick={() => update({ targetIds: toggleCardTarget(cardDisplay.targetIds, target.id) })}>
+              {target.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    )}
+  </div>;
+}
+
+function CardDisplayDisclosure() {
+  const { t } = useLocale();
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  return <section className="prefs-disclosure">
+    <button type="button" aria-expanded={expanded} aria-controls={contentId}
+      onClick={() => setExpanded(open => !open)}>
+      <Layers3 aria-hidden="true" /><span>{t("cardDisplay.title")}</span><ChevronDown aria-hidden="true" />
+    </button>
+    <div id={contentId} hidden={!expanded}>{expanded && <CardDisplayOptions />}</div>
+  </section>;
 }
 
 export default function SettingsPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -84,6 +147,7 @@ export default function SettingsPanel({ isOpen, onClose }: { isOpen: boolean; on
             onChange={event => saveLocalSettings({ ...localSettings, selectTrafficProgressStyle: event.target.checked ? "linear" : "circular" })} />
         </label>
       </div>
+      <CardDisplayDisclosure />
       <button className="prefs-reset" type="button" onClick={() => saveLocalSettings(localDefaults)}>
         <RotateCcw size={15} aria-hidden="true" />{t("displayPrefs.reset")}
       </button>

@@ -17,6 +17,7 @@ import { DynamicContent } from "@/components/DynamicContent";
 import { useThemeManager, useTheme } from "@/hooks/useTheme";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { NodeDataProvider } from "@/contexts/NodeDataContext";
+import { HomeLatencyProvider } from "@/contexts/HomeLatencyProvider";
 import Footer from "@/components/sections/Footer";
 import Loading from "./components/loading";
 import type { StatsBarProps } from "./components/sections/StatsBar";
@@ -374,7 +375,7 @@ const AppProviders = ({
   }
   return (
     <NodeDataProvider>
-      {children}
+      <HomeLatencyProvider>{children}</HomeLatencyProvider>
     </NodeDataProvider>
   );
 };

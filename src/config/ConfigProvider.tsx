@@ -1,19 +1,13 @@
 import { useMemo, useState, useEffect, type ReactNode } from "react";
 import { ConfigContext } from "./ConfigContext";
-import { DEFAULT_CONFIG, type ConfigOptions } from "./default";
+import { DEFAULT_CONFIG } from "./default";
+import { localDefaults, readDisplaySettings, type LocalSettings } from "./card-display";
 import { publicInfoFromConfig } from "@/services/api";
 import { defaultTexts, otherTexts } from "./locales";
 import { deepMerge, parseCustomTexts, unflattenObject } from "@/utils/localeUtils";
 import i18next from "i18next";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useHostStore } from "@/hooks/useHostStore";
-
-export type LocalSettings = Pick<ConfigOptions, "mainWidth" | "enableWelcomeBubble" | "selectTrafficProgressStyle">;
-export const localDefaults: LocalSettings = {
-  mainWidth: DEFAULT_CONFIG.mainWidth,
-  enableWelcomeBubble: DEFAULT_CONFIG.enableWelcomeBubble,
-  selectTrafficProgressStyle: DEFAULT_CONFIG.selectTrafficProgressStyle,
-};
 
 const fallbackTexts = deepMerge(defaultTexts, otherTexts);
 
@@ -26,8 +20,8 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const site = current.data ?? host.config;
   const page = route.page;
   const denied = page !== "other" && site.pageAccess[page]?.availability === "denied";
-  const [settings, setSettings] = useState(localDefaults);
-  useEffect(() => host.storage.subscribe("display", localDefaults, setSettings), [host]);
+  const [settings, setSettings] = useState(() => readDisplaySettings(host.storage.get("display", localDefaults)));
+  useEffect(() => host.storage.subscribe("display", localDefaults, saved => setSettings(readDisplaySettings(saved))), [host]);
 
   const value = useMemo(() => {
     const wallpaper = appearance.wallpaper;

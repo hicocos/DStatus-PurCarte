@@ -1,5 +1,6 @@
 {
   "trafficDetails": {"title": "流量明细", "monthly": "本月", "period": "本期", "used": "已用流量", "limit": "配额", "today": "今日用量", "reset": "下次重置", "history": "流量历史", "hour": "按小时", "day": "按日", "month": "按月", "window": "统计时段", "partial": "部分数据", "remaining": "剩余流量", "current": "进行中"},
+  "cardDisplay": {"title": "卡片显示", "tags": "标签", "hardware": "硬件规格", "resources": "资源使用率", "network": "网速与流量", "load": "系统负载", "time": "到期与运行时间", "latency": "线路延迟", "targets": "显示线路", "allTargets": "全部线路", "noResponse": "无响应", "moreLines": "展开其余 {{count}} 条线路", "lessLines": "收起线路"},
   "displayPrefs": {"navigation": "站点导航", "createdValue": "已创造价值", "title": "本机显示设置", "close": "关闭", "width": "内容宽度", "welcome": "欢迎气泡", "linear": "线形流量进度条", "reset": "恢复默认"},
   "about": {
     "ai": "Komari 项目的开发过程得到了人工智能工具的辅助。这些工具被用于执行代码生成、重构和调试等任务，以提高开发效率和代码质量。所有由 AI 生成的代码和建议都经过了人类开发者的审查与验证。",

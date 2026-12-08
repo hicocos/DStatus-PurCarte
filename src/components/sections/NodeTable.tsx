@@ -7,6 +7,7 @@ import {
   MemoryStickIcon,
   HardDriveIcon,
   ChevronRight,
+  type LucideIcon,
 } from "lucide-react";
 import Flag from "./Flag";
 import { Tag } from "../ui/tag";
@@ -14,7 +15,9 @@ import { useNodeCommons } from "@/hooks/useNodeCommons";
 import { NodeCardLoad, NodeCardTimes } from "./NodeCardMetrics";
 import { PeriodTraffic } from "./PeriodTraffic";
 import { ProgressBar } from "../ui/progress-bar";
-import { memo, useState } from "react";
+import { memo, useState, type CSSProperties } from "react";
+import { NodeCardLatency } from "./NodeCardLatency";
+import { useHomeLatencyTargets } from "@/contexts/HomeLatencyContext";
 import Instance from "@/pages/instance/Instance";
 import { NodePingPreview } from "./NodePingPreview";
 import { useAppConfig } from "@/config";
@@ -36,27 +39,41 @@ export const NodeTable = ({
   selectTrafficProgressStyle,
 }: NodeTableProps) => {
   const { t } = useLocale();
-  const gridCols = enableSwap ? "grid-cols-9" : "grid-cols-8";
+  const { localSettings: { cardDisplay }, isShowValueUnderProgressBar } = useAppConfig();
+  const targets = useHomeLatencyTargets();
+  const showLatency = cardDisplay.latency && targets.some(target => !cardDisplay.targetIds || cardDisplay.targetIds.includes(target.id));
+  const showMetrics = cardDisplay.resources || (cardDisplay.hardware && isShowValueUnderProgressBar);
+  const metricCount = showMetrics ? (enableSwap ? 4 : 3) : 0;
+  const columns = [
+    "minmax(12rem, 2fr)",
+    ...Array<string>(metricCount).fill("minmax(6rem, 1fr)"),
+    ...(cardDisplay.network ? ["minmax(6rem, 1fr)", "minmax(7rem, 1fr)"] : []),
+    ...(showLatency ? ["minmax(10rem, 1.4fr)"] : []),
+    ...(cardDisplay.load ? ["minmax(5rem, .8fr)"] : []),
+  ];
+  const layout = { "--node-table-columns": columns.join(" "), minWidth: (13 + metricCount * 7 + (cardDisplay.network ? 15 : 0) + (showLatency ? 11 : 0) + (cardDisplay.load ? 6 : 0)) + "rem" } as CSSProperties;
 
   return (
     <ScrollArea className="w-full" showHorizontalScrollbar>
-      <div className="node-live-surface min-w-[1080px] px-2 pb-2">
+      <div className="node-live-surface w-full px-2 pb-2" style={layout}>
         <div className="space-y-1">
-          <Card
-            className={`theme-card-style text-primary font-bold grid ${gridCols} text-center gap-4 p-2 items-center transition-colors duration-200`}>
-            <div className="col-span-2">{t("node.name")}</div>
-            <div className="col-span-1">{t("node.cpu")}</div>
-            <div className="col-span-1">{t("node.mem")}</div>
-            {enableSwap && <div className="col-span-1">{t("node.swap")}</div>}
-            <div className="col-span-1">{t("node.disk")}</div>
-            <div className="col-span-1">{t("node.network")}</div>
-            <div className="col-span-1">{t("node.traffic")}</div>
-            <div className="col-span-1">{t("node.load")}</div>
+          <Card className="theme-card-style text-primary font-semibold grid grid-cols-(--node-table-columns) text-start gap-4 px-3 py-2 items-center">
+            <div>{t("node.name")}</div>
+            {showMetrics && <>
+              <div>{t("node.cpu")}</div>
+              <div>{t("node.mem")}</div>
+              {enableSwap && <div>{t("node.swap")}</div>}
+              <div>{t("node.disk")}</div>
+            </>}
+            {cardDisplay.network && <><div>{t("node.network")}</div><div>{t("node.traffic")}</div></>}
+            {showLatency && <div>{t("cardDisplay.latency")}</div>}
+            {cardDisplay.load && <div>{t("node.load")}</div>}
           </Card>
           {nodes.map((node) => (
             <NodeTableRow
               key={node.uuid}
               node={node}
+              showLatency={showLatency}
               enableSwap={enableSwap}
               enableListItemProgressBar={enableListItemProgressBar}
               selectTrafficProgressStyle={selectTrafficProgressStyle}
@@ -68,7 +85,30 @@ export const NodeTable = ({
   );
 };
 
+function ResourceCell({ icon: Icon, spec, value, usage, progress, state }: {
+  icon: LucideIcon;
+  spec: string | null;
+  value: number;
+  usage: boolean;
+  progress: boolean;
+  state?: string;
+}) {
+  return <div className="flex min-w-0 items-center gap-1.5 tabular-nums">
+    <Icon aria-hidden size={16} className="shrink-0 text-(--gray-11)" />
+    <div className="min-w-0 flex-1">
+      {state ?? <>
+        {spec && <div>{spec}</div>}
+        {usage && <div className="flex items-center gap-1 text-xs">
+          {progress && <ProgressBar value={value} h="h-1" />}
+          <span>{formatPercent(value)}</span>
+        </div>}
+      </>}
+    </div>
+  </div>;
+}
+
 interface NodeTableRowProps {
+  showLatency: boolean;
   node: NodeData;
   enableSwap: boolean;
   enableListItemProgressBar: boolean;
@@ -77,6 +117,7 @@ interface NodeTableRowProps {
 
 const NodeTableRow = memo(function NodeTableRow({
   node,
+  showLatency,
   enableSwap,
   enableListItemProgressBar,
   selectTrafficProgressStyle,
@@ -86,7 +127,6 @@ const NodeTableRow = memo(function NodeTableRow({
 
   const {
     stats,
-    isOnline,
     isConfirmedOffline,
     tagList,
     cpuUsage,
@@ -96,9 +136,9 @@ const NodeTableRow = memo(function NodeTableRow({
     load,
     expired_at,
   } = useNodeCommons(node);
-  const gridCols = enableSwap ? "grid-cols-9" : "grid-cols-8";
-  const { enableInstanceDetail, enablePingChart, isShowValueUnderProgressBar, tableExpiredAtDisplay, tableUptimeDisplay } =
-    useAppConfig();
+  const { enableInstanceDetail, enablePingChart, isShowValueUnderProgressBar, tableExpiredAtDisplay, tableUptimeDisplay, localSettings } = useAppConfig();
+  const display = localSettings.cardDisplay;
+  const hardware = isShowValueUnderProgressBar && display.hardware;
   const { t } = useLocale();
 
   return (
@@ -109,9 +149,11 @@ const NodeTableRow = memo(function NodeTableRow({
           : ""
       }>
       <div
-        onClick={() => node.detailAvailability === "ok" && setIsOpen(open => !open)}
-        className={`grid ${gridCols} text-center gap-4 p-2 text-nowrap items-center text-primary transition-colors duration-200 ${node.detailAvailability === "ok" ? "cursor-pointer" : ""}`}>
-        <div className="col-span-2 flex items-center text-left min-w-0">
+        onClick={event => {
+          if (node.detailAvailability === "ok" && !(event.target as Element).closest("a,button,summary")) setIsOpen(open => !open);
+        }}
+        className={`grid grid-cols-(--node-table-columns) text-start gap-4 p-3 text-nowrap items-center text-primary transition-colors duration-200 ${node.detailAvailability === "ok" ? "cursor-pointer" : ""}`}>
+        <div className="flex items-center text-left min-w-0">
           {node.detailAvailability === "ok" && (
             <button type="button" aria-label={t("node.details", { name: node.name })} aria-expanded={showDetails}
               className="theme-button-ghost grid size-10 shrink-0 place-items-center rounded-lg"
@@ -127,132 +169,49 @@ const NodeTableRow = memo(function NodeTableRow({
               className="text-inherit transition-opacity duration-200 hover:opacity-80">
               <div className="text-base font-bold truncate md:whitespace-normal md:break-words">{node.name}</div>
             </a>
-            <Tag
-              className="text-xs"
-              tags={tagList}
-            />
-            <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={tableExpiredAtDisplay} uptimeMode={tableUptimeDisplay} />
+            {display.tags && <Tag className="text-xs" tags={tagList} />}
+            {display.time && <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={tableExpiredAtDisplay} uptimeMode={tableUptimeDisplay} />}
           </div>
         </div>
-        <div className="col-span-1 flex items-center text-left">
-          <CpuIcon className="inline-block size-5 flex-shrink-0 text-blue-600" />
-          <div className="ml-1 w-full items-center justify-center">
-            {isShowValueUnderProgressBar && <div>
-              {Number.isFinite(node.cpu_cores) ? node.cpu_cores : "—"} {t("node.cores")}
-            </div>}
-            {enableListItemProgressBar ? (
-              <div className="flex items-center gap-1">
-                <ProgressBar value={cpuUsage} h="h-2" />
-                <span className="w-10 text-right text-xs">
-                  {isOnline
-                    ? formatPercent(cpuUsage)
-                    : t("node.notAvailable")}
-                </span>
-              </div>
-            ) : (
-              <div>
-                {isOnline ? formatPercent(cpuUsage) : t("node.notAvailable")}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="col-span-1 flex items-center text-left">
-          <MemoryStickIcon className="inline-block size-5 flex-shrink-0 text-green-600" />
-          <div className="ml-1 w-full items-center justify-center">
-            {isShowValueUnderProgressBar && <div>{formatBytes(node.mem_total)}</div>}
-            {enableListItemProgressBar ? (
-              <div className="flex items-center gap-1">
-                <ProgressBar value={memUsage} h="h-2" />
-                <span className="w-10 text-right text-xs">
-                  {isOnline
-                    ? formatPercent(memUsage)
-                    : t("node.notAvailable")}
-                </span>
-              </div>
-            ) : (
-              <div>
-                {isOnline ? formatPercent(memUsage) : t("node.notAvailable")}
-              </div>
-            )}
-          </div>
-        </div>
-        {enableSwap && (
-          <div className="col-span-1 flex items-center text-left">
-            <MemoryStickIcon className="inline-block size-5 flex-shrink-0 text-purple-600" />
-            {node.swap_total > 0 ? (
-              <div className="ml-1 w-full items-center justify-center">
-                {isShowValueUnderProgressBar && <div>{formatBytes(node.swap_total)}</div>}
-                {enableListItemProgressBar ? (
-                  <div className="flex items-center gap-1">
-                    <ProgressBar value={swapUsage} h="h-2" />
-                    <span className="w-10 text-right text-xs">
-                      {isOnline
-                        ? formatPercent(swapUsage)
-                        : t("node.notAvailable")}
-                    </span>
-                  </div>
-                ) : (
-                  <div>
-                    {isOnline
-                      ? formatPercent(swapUsage)
-                      : t("node.notAvailable")}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="ml-1 w-full item-center justify-center">
-                {t(node.swap_total === 0 ? "node.off" : "node.notAvailable")}
-              </div>
-            )}
-          </div>
-        )}
-        <div className="col-span-1 flex items-center text-left">
-          <HardDriveIcon className="inline-block size-5 flex-shrink-0 text-red-600" />
-          <div className="ml-1 w-full items-center justify-center">
-            {isShowValueUnderProgressBar && <div>{formatBytes(node.disk_total)}</div>}
-            {enableListItemProgressBar ? (
-              <div className="flex items-center gap-1">
-                <ProgressBar value={diskUsage} h="h-2" />
-                <span className="w-10 text-right text-xs">
-                  {isOnline
-                    ? formatPercent(diskUsage)
-                    : t("node.notAvailable")}
-                </span>
-              </div>
-            ) : (
-              <div>
-                {isOnline ? formatPercent(diskUsage) : t("node.notAvailable")}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="col-span-1 text-left tabular-nums">
-          <div title={t("chart.upload")}>
-            {t("node.uploadPrefix")}{" "}
-            {stats ? formatBytes(stats.net_out, true) : t("node.notAvailable")}
-          </div>
-          <div title={t("chart.download")}>
-            {t("node.downloadPrefix")}{" "}
-            {stats ? formatBytes(stats.net_in, true) : t("node.notAvailable")}
-          </div>
-        </div>
-        <div className="col-span-1 text-left">
-          {node.traffic ? (
-            <div className="grid justify-items-start gap-1 text-xs">
-              <span className="text-secondary-foreground">{t("node.periodTraffic")}</span>
-              <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
+        {(hardware || display.resources) && <>
+          <ResourceCell icon={CpuIcon} spec={hardware ? (Number.isFinite(node.cpu_cores) ? node.cpu_cores + " " + t("node.cores") : "—") : null}
+            value={cpuUsage} usage={display.resources} progress={enableListItemProgressBar} />
+          <ResourceCell icon={MemoryStickIcon} spec={hardware ? formatBytes(node.mem_total) : null}
+            value={memUsage} usage={display.resources} progress={enableListItemProgressBar} />
+          {enableSwap && <ResourceCell icon={MemoryStickIcon} spec={hardware && node.swap_total > 0 ? formatBytes(node.swap_total) : null}
+            value={swapUsage} usage={display.resources} progress={enableListItemProgressBar}
+            state={node.swap_total > 0 ? undefined : t(node.swap_total === 0 ? "node.off" : "node.notAvailable")} />}
+          <ResourceCell icon={HardDriveIcon} spec={hardware ? formatBytes(node.disk_total) : null}
+            value={diskUsage} usage={display.resources} progress={enableListItemProgressBar} />
+        </>}
+        {display.network && <>
+          <div className="col-span-1 text-left tabular-nums">
+            <div title={t("chart.upload")}>
+              {t("node.uploadPrefix")}{" "}
+              {stats ? formatBytes(stats.net_out, true) : t("node.notAvailable")}
             </div>
-          ) : (
-            <div className="text-xs">
-              <span className="text-secondary-foreground">{t("node.sinceBoot")}</span>
-              <div>{t("node.uploadPrefix")} {formatBytes(stats?.net_total_up ?? NaN)}</div>
-              <div>{t("node.downloadPrefix")} {formatBytes(stats?.net_total_down ?? NaN)}</div>
+            <div title={t("chart.download")}>
+              {t("node.downloadPrefix")}{" "}
+              {stats ? formatBytes(stats.net_in, true) : t("node.notAvailable")}
             </div>
-          )}
-        </div>
-        <div className="col-span-1">
-          <NodeCardLoad load={load} table />
-        </div>
+          </div>
+          <div className="col-span-1 text-left">
+            {node.traffic ? (
+              <div className="grid justify-items-start gap-1 text-xs">
+                <span className="text-secondary-foreground">{t("node.periodTraffic")}</span>
+                <PeriodTraffic traffic={node.traffic} style={selectTrafficProgressStyle} />
+              </div>
+            ) : (
+              <div className="text-xs">
+                <span className="text-secondary-foreground">{t("node.sinceBoot")}</span>
+                <div>{t("node.uploadPrefix")} {formatBytes(stats?.net_total_up ?? NaN)}</div>
+                <div>{t("node.downloadPrefix")} {formatBytes(stats?.net_total_down ?? NaN)}</div>
+              </div>
+            )}
+          </div>
+        </>}
+        {showLatency && <div className="min-w-0 whitespace-normal"><NodeCardLatency sid={node.uuid} table /></div>}
+        {display.load && <NodeCardLoad load={load} table />}
       </div>
       {showDetails && (
         <div

@@ -2,7 +2,7 @@ import { createContext } from "react";
 import type { ConfigOptions, SiteStatus } from "./default";
 import { DEFAULT_CONFIG } from "./default";
 import type { PublicInfo } from "@/types/node.d";
-import type { LocalSettings } from "./ConfigProvider";
+import { localDefaults, type LocalSettings } from "./card-display";
 import { defaultTexts } from "./locales";
 
 export interface ConfigContextType extends ConfigOptions {
@@ -19,6 +19,6 @@ export const ConfigContext = createContext<ConfigContextType>({
   publicSettings: null,
   siteStatus: "public",
   texts: defaultTexts,
-  localSettings: DEFAULT_CONFIG,
+  localSettings: localDefaults,
   saveLocalSettings: () => {},
 });

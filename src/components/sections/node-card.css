@@ -1,61 +1,108 @@
+.node-monitor-card {
+  container-type: inline-size;
+  min-width: 0;
+}
+.node-monitor-card .node-card-body {
+  display: grid;
+  align-content: start;
+  gap: .825rem;
+  font-variant-numeric: tabular-nums;
+}
+.node-monitor-card [data-section="tags"] .rt-Badge {
+  border-radius: .375rem;
+  box-shadow: none;
+  padding: .15rem .4rem;
+  line-height: 1.25;
+}
+.node-monitor-card [data-section="tags"] .rt-Badge.rt-variant-surface::before {
+  box-shadow: none;
+}
+.node-resources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem 1rem;
+}
+.node-resource {
+  --meter: var(--teal-9, #13a591);
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .25rem .15rem;
+}
+.node-resource dt {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  font-size: .75rem;
+  font-weight: 550;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.node-resource dt svg { color: var(--meter); width: .9rem; height: .9rem; flex: none; }
+.node-resource[data-metric="cpu"] { --meter: var(--blue-9, #1687d8); }
+.node-resource[data-metric="swap"] { --meter: var(--amber-10, #c68a11); }
+.node-resource[data-metric="disk"] { --meter: var(--violet-9, #7956bb); }
+.node-resource-reading { font-size: 1rem; line-height: 1.1; font-weight: 650; }
+.node-resource-track, .node-resource-detail { grid-column: 1 / -1; }
+.node-resource-track {
+  background: var(--gray-a4);
+  height: .325rem;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.node-resource-track[data-known="false"] { background: transparent; border-bottom: 1px dashed var(--gray-a6); }
+.node-resource-track span { display: block; height: 100%; border-radius: inherit; background: var(--meter); }
+.node-resource-track .warning { background: var(--amber-9, #edb122); }
+.node-resource-track .critical { background: var(--red-9, #d4494e); }
+.node-resource-detail {
+  color: var(--gray-11);
+  font-size: .6875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.node-resources:not(.node-resources-compact) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.node-resources-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem .625rem; }
+.node-resources-compact .node-resource { grid-template-columns: 1fr; gap: .18rem; }
+.node-resources-compact dt { font-size: .6875rem; color: var(--gray-11); }
+.node-resources-compact dt svg { width: .8rem; height: .8rem; }
+.node-resources-compact .node-resource-reading { font-size: .9375rem; }
 .node-card-network, .node-card-load, .node-card-times {
   font-size: .75rem;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   white-space: normal;
 }
-.node-card-network {
-  padding: .5rem .625rem;
-  border-radius: .625rem;
-  background: var(--gray-a3);
+.node-card-body > :not(:first-child).node-card-network {
+  padding-top: .625rem;
+  border-top: 1px solid var(--gray-a4);
 }
-.node-card-network table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
+.node-card-network table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .node-card-network th, .node-card-network td {
-  padding: .125rem 0;
+  padding: .12rem 0;
   text-align: end;
   overflow-wrap: anywhere;
 }
-.node-card-network thead td { width: 29%; }
-.node-card-network th[scope="row"] {
-  text-align: start;
-  padding-inline-end: .3rem;
-  font-weight: 500;
-}
+.node-card-network thead td { width: 28%; }
+.node-card-network th[scope="row"] { text-align: start; padding-inline-end: .3rem; font-weight: 500; }
 .node-card-network th, .node-card-period > span:first-child,
-.node-card-load > span:first-child, .node-card-times dt {
-  color: var(--gray-11);
-}
+.node-card-load > span:first-child, .node-card-times dt { color: var(--gray-11); }
 .node-card-network thead th span {
-  display: inline-flex;
-  align-items: center;
-  gap: .125rem;
-  font-weight: 500;
+  display: inline-flex; align-items: center; gap: .125rem;
+  font-size: .6875rem; font-weight: 500;
 }
 .node-card-network thead svg { width: .75rem; height: .75rem; }
-.node-card-network tbody tr:first-child td { font-weight: 650; }
+.node-card-network tbody tr:first-child td { font-size: .875rem; line-height: 1.3; font-weight: 620; }
 .node-card-period, .node-card-load {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .25rem .5rem;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem;
 }
-.node-card-period {
-  border-top: 1px solid var(--gray-a5);
-  margin-top: .3rem;
-  padding-top: .375rem;
-}
+.node-card-period { margin-top: .3rem; }
 .node-card-period > :last-child { margin-inline-start: auto; max-width: 100%; }
 .node-card-load dl {
   margin-inline-start: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: .2rem .625rem;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem .625rem;
 }
 .node-card-load dl > div { display: flex; gap: .2rem; align-items: baseline; }
 .node-card-load dt { font-size: .6875rem; color: var(--gray-11); }
@@ -64,10 +111,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
   gap: .3rem .625rem;
-  border-top: 1px solid var(--gray-a5);
+}
+.node-card-body > :not(:first-child).node-card-times {
+  border-top: 1px solid var(--gray-a4);
   padding-top: .5rem;
 }
 .node-card-times > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .25rem; }
 .node-card-times dd { overflow-wrap: anywhere; }
 .node-table-load dl { flex-direction: column; justify-content: start; margin: auto; }
 .node-table-load dl > div { justify-content: space-between; gap: .5rem; }
+@container (max-width: 16rem) {
+  .node-resources { column-gap: .625rem; }
+  .node-resource dt svg { display: none; }
+  .node-resource-reading { font-size: .875rem; }
+  .node-card-network tbody tr:first-child td { font-size: .8125rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .node-resource-track span { transition: width .3s ease; }
+}
