@@ -1,0 +1,23 @@
+.metric-sparkline { display: block; width: 100%; height: 2.4rem; overflow: visible; }
+.metric-sparkline .spark-primary { color: var(--spark-primary, currentColor); }
+.metric-sparkline .spark-secondary { color: var(--spark-secondary, var(--teal-10)); }
+.metric-sparkline .spark-guide, .metric-sparkline .spark-stroke, .metric-sparkline .spark-point {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.metric-sparkline .spark-guide { stroke: var(--gray-a5); stroke-width: .75; stroke-dasharray: 1 3; }
+.metric-sparkline .spark-stroke, .metric-sparkline .spark-point {
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.65;
+}
+.metric-sparkline .spark-point { stroke-width: 3.25; }
+
+.node-table-network {
+  --spark-primary: var(--blue-9);
+  --spark-secondary: var(--teal-9);
+}
+.node-table-network .node-table-upload { color: var(--blue-11); }
+.node-table-network .node-table-download { color: var(--teal-11); }
+.node-table-network .node-table-speed-chart { margin-block-start: .2rem; height: 1.6rem; }

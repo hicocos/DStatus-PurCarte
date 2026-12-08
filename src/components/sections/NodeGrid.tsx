@@ -98,7 +98,7 @@ export const NodeGrid = memo(function NodeGrid({
       <CardContent className="node-card-body">
         {cardDisplay.tags && tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
         <NodeCardResources node={node} current={current} enableSwap={enableSwap} />
-        {cardDisplay.network && <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />}
+        {cardDisplay.network && <NodeCardNetwork sid={node.uuid} stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />}
         <NodeCardLatency sid={node.uuid} />
         {cardDisplay.load && <NodeCardLoad load={load} />}
         {cardDisplay.time && <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={gridExpiredAtDisplay} uptimeMode={gridUptimeDisplay} />}

@@ -272,3 +272,18 @@
   color: var(--pc-sheet-accent);
   box-shadow: inset 0 0 0 1px var(--pc-sheet-accent);
 }
+
+.prefs-trend-style { min-inline-size: 0; margin: .45rem 0 .65rem; }
+.prefs-trend-style legend { font-size: .78rem; color: var(--pc-sheet-muted); font-weight: 600; }
+.prefs-trend-style > div {
+  display: flex; gap: 3px; padding: 3px; margin-top: .25rem;
+  border-radius: .65rem; background: var(--pc-sheet-tint);
+}
+.prefs-trend-style label { position: relative; flex: 1; min-width: 0; cursor: pointer; }
+.prefs-trend-style input { position: absolute; opacity: 0; }
+.prefs-trend-style span {
+  display: flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 2.35rem; padding: .25rem; border-radius: .45rem; font-size: .82rem;
+}
+.prefs-trend-style input:checked + span { color: var(--pc-sheet-accent); background: var(--pc-sheet-tile); box-shadow: 0 1px 3px var(--gray-a5); }
+.prefs-trend-style input:focus-visible + span { outline: 2px solid var(--pc-sheet-accent); }

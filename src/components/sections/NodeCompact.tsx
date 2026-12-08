@@ -83,7 +83,7 @@ export const NodeCompact = memo(function NodeCompact({ node, onShowDetails }: No
       <CardContent className="node-card-body">
         {cardDisplay.tags && tagList.length > 0 && <div data-section="tags"><Tag tags={tagList} /></div>}
         <NodeCardResources node={node} current={current} compact />
-        {cardDisplay.network && <NodeCardNetwork stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />}
+        {cardDisplay.network && <NodeCardNetwork sid={node.uuid} stats={stats} traffic={node.traffic} style={selectTrafficProgressStyle} />}
         <NodeCardLatency sid={node.uuid} />
         {cardDisplay.load && <NodeCardLoad load={load} />}
         {cardDisplay.time && <NodeCardTimes stats={stats} expiry={expired_at} expiryMode={compactExpiredAtDisplay} uptimeMode={compactUptimeDisplay} />}

@@ -2,13 +2,13 @@
 .node-card-latency-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  margin-bottom: .25rem;
+  gap: .4rem;
+  margin-bottom: .325rem;
   color: var(--gray-11);
   font-size: .75rem;
   line-height: 1.5;
 }
+.latency-window { font-size: .6875rem; font-variant-numeric: tabular-nums; }
 .node-card-latency-toggle {
   display: inline-flex;
   gap: .15rem;
@@ -16,6 +16,7 @@
   justify-content: center;
   min-width: 2rem;
   min-height: 1.5rem;
+  margin-inline-start: auto;
   border-radius: .375rem;
   color: var(--accent-11);
   font-variant-numeric: tabular-nums;
@@ -25,28 +26,40 @@
 .node-card-latency-lines {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(6.5rem,100%),1fr));
-  gap: .25rem .875rem;
+  gap: .45rem .875rem;
   font-size: .75rem;
   line-height: 1.45;
 }
-.node-card-latency-lines > div {
-  display: flex;
+.latency-route {
+  --latency-color: var(--gray-10);
+  display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
   align-items: baseline;
-  justify-content: space-between;
-  gap: .35rem;
+  gap: .1rem .35rem;
 }
-.node-card-latency-lines dt {
+.latency-route[data-severity="ok"] { --latency-color: var(--teal-10); }
+.latency-route[data-severity="warn"] { --latency-color: var(--amber-11); }
+.latency-route[data-severity="critical"] { --latency-color: var(--red-10); }
+.latency-route dt {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--gray-11);
 }
-.node-card-latency-lines dd {
-  flex: none;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
+.latency-now { font-weight: 600; font-variant-numeric: tabular-nums; }
+.latency-now[data-state="unknown"] { color: var(--gray-10); }
+.latency-now[data-state="loss"] { color: var(--red-11); }
+.latency-trace { position: relative; grid-column: 1 / -1; min-width: 0; color: var(--latency-color); }
+.latency-trace .metric-sparkline { display: block; width: 100%; height: 1.45rem; }
+.latency-losses { position: absolute; inset: 0 1.875%; pointer-events: none; }
+.latency-losses i {
+  position: absolute;
+  bottom: 4%;
+  width: 2px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: var(--red-10);
 }
-.node-card-latency-lines dd[data-state="unknown"] { color: var(--gray-10); }
-.node-card-latency-lines dd[data-state="loss"] { color: var(--red-11); }

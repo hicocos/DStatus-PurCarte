@@ -1,4 +1,4 @@
-import { AlignHorizontalDistributeCenter, ChartNoAxesGantt, ChevronDown, Layers3, MessageCircle, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { AlignHorizontalDistributeCenter, ChartNoAxesGantt, ChevronDown, Layers3, MessageCircle, Spline, Activity, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { useAppConfig } from "@/config";
 import { cardSections, localDefaults, toggleCardTarget } from "@/config/card-display";
@@ -22,6 +22,7 @@ function CardDisplayOptions() {
   const { t } = useLocale();
   const { localSettings, saveLocalSettings } = useAppConfig();
   const { cardDisplay } = localSettings;
+  const trendStyleId = useId();
   const site = useHostStore(window.DStatusTheme.configuration);
   const config = site.availability === "ok" && site.data?.pageAccess.home.availability === "ok" ? site.data : null;
   const targets = useHomeLatencyTargets();
@@ -47,6 +48,19 @@ function CardDisplayOptions() {
         </label>
       ))}
     </div>
+    {(cardDisplay.network || (available.latency && cardDisplay.latency)) && (
+      <fieldset className="prefs-trend-style">
+        <legend>{t("cardDisplay.trendStyle")}</legend>
+        <div>{(["wave", "line"] as const).map(style => {
+          const Icon = style === "wave" ? Spline : Activity;
+          return <label key={style}>
+            <input type="radio" name={trendStyleId} value={style} checked={cardDisplay.trendStyle === style}
+              onChange={() => update({ trendStyle: style })} />
+            <span><Icon size={15} aria-hidden />{t("cardDisplay." + style)}</span>
+          </label>;
+        })}</div>
+      </fieldset>
+    )}
     {available.latency && cardDisplay.latency && targets.length > 0 && (
       <fieldset className="prefs-targets">
         <legend>{t("cardDisplay.targets")}</legend>

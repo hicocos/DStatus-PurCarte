@@ -17,6 +17,7 @@ import { PeriodTraffic } from "./PeriodTraffic";
 import { ProgressBar } from "../ui/progress-bar";
 import { memo, useState, type CSSProperties } from "react";
 import { NodeCardLatency } from "./NodeCardLatency";
+import { NodeSpeedSparkline } from "./NodeSpeedSparkline";
 import { useHomeLatencyTargets } from "@/contexts/HomeLatencyContext";
 import Instance from "@/pages/instance/Instance";
 import { NodePingPreview } from "./NodePingPreview";
@@ -185,15 +186,16 @@ const NodeTableRow = memo(function NodeTableRow({
             value={diskUsage} usage={display.resources} progress={enableListItemProgressBar} />
         </>}
         {display.network && <>
-          <div className="col-span-1 text-left tabular-nums">
-            <div title={t("chart.upload")}>
+          <div className="node-table-network col-span-1 text-left tabular-nums">
+            <div className="node-table-upload" title={t("chart.upload")}>
               {t("node.uploadPrefix")}{" "}
               {stats ? formatBytes(stats.net_out, true) : t("node.notAvailable")}
             </div>
-            <div title={t("chart.download")}>
+            <div className="node-table-download" title={t("chart.download")}>
               {t("node.downloadPrefix")}{" "}
               {stats ? formatBytes(stats.net_in, true) : t("node.notAvailable")}
             </div>
+            <NodeSpeedSparkline sid={node.uuid} className="node-table-speed-chart" />
           </div>
           <div className="col-span-1 text-left">
             {node.traffic ? (

@@ -14,10 +14,11 @@ test("older visitor settings keep their width, bubble and traffic style and show
 test("stored card sections and stable IDs survive reload without depending on the live target directory", () => {
   const previous = {
     ...localDefaults,
-    cardDisplay: { network: false, hardware: false, tags: false, latency: true, targetIds: ["target-7", "renamed", "target-7"] },
+    cardDisplay: { trendStyle: "line", network: false, hardware: false, tags: false, latency: true, targetIds: ["target-7", "renamed", "target-7"] },
   };
   const settings = readDisplaySettings(JSON.parse(JSON.stringify(previous)));
   assert.equal(settings.cardDisplay.network, false);
+  assert.equal(settings.cardDisplay.trendStyle, "line");
   assert.equal(settings.cardDisplay.hardware, false);
   assert.equal(settings.cardDisplay.tags, false);
   assert.equal(settings.cardDisplay.resources, true);

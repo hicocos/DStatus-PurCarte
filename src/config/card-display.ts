@@ -4,6 +4,7 @@ export const cardSections = ["tags", "hardware", "resources", "network", "load",
 export type CardSection = (typeof cardSections)[number];
 
 export type CardDisplaySettings = Record<CardSection, boolean> & {
+  trendStyle: "wave" | "line";
   /** null follows all current and future public targets. A list pins this visitor's choices. */
   targetIds: string[] | null;
 };
@@ -16,7 +17,7 @@ export const localDefaults: LocalSettings = {
   mainWidth: DEFAULT_CONFIG.mainWidth,
   enableWelcomeBubble: DEFAULT_CONFIG.enableWelcomeBubble,
   selectTrafficProgressStyle: DEFAULT_CONFIG.selectTrafficProgressStyle,
-  cardDisplay: { tags: true, hardware: true, resources: true, network: true, load: true, time: true, latency: true, targetIds: null },
+  cardDisplay: { tags: true, hardware: true, resources: true, network: true, load: true, time: true, latency: true, trendStyle: "wave", targetIds: null },
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -30,6 +31,7 @@ export function readDisplaySettings(stored: unknown): LocalSettings {
   for (const key of cardSections) {
     if (typeof savedCard[key] === "boolean") cardDisplay[key] = savedCard[key];
   }
+  if (savedCard.trendStyle === "line") cardDisplay.trendStyle = "line";
   if (Array.isArray(savedCard.targetIds)) {
     const ids = [...new Set(savedCard.targetIds.filter((id): id is string => typeof id === "string" && id.length > 0))];
     cardDisplay.targetIds = ids.length ? ids : null;

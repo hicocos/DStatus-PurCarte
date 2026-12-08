@@ -1,7 +1,19 @@
-import type { CurrentTargetValue, NetworkState, NetworkView, Resource } from "@/dstatus-theme";
+import type { CurrentTargetValue, NetworkQualityRange, NetworkState, NetworkView, Resource, Severity } from "@/dstatus-theme";
 
 export interface CardLatencyTarget { id: string; name: string }
+export interface LatencyPoint { time: number; value: number | null; lost?: boolean }
+export interface CardLatencyTrend {
+  points: readonly LatencyPoint[];
+  window: { start: number; end: number; range: NetworkQualityRange } | null;
+  maxGap?: number;
+}
 export interface CardLatencyReading extends CardLatencyTarget {
+  sourceName: string;
+  singleName: boolean;
+  sampledAt: number | null;
+  severity: Severity;
+  staleAfter: number | null;
+  trend?: CardLatencyTrend;
   latencyMs: number | null;
   unresponsive: boolean;
   state: NetworkState;
@@ -10,7 +22,7 @@ export interface CardLatencyReading extends CardLatencyTarget {
 export const emptyTargets: readonly CardLatencyTarget[] = [];
 export const emptyReadings: readonly CardLatencyReading[] = [];
 
-interface CardLatencyData {
+export interface CardLatencyData {
   targets: readonly CardLatencyTarget[];
   byNode: ReadonlyMap<string, readonly CardLatencyReading[]>;
 }
@@ -22,7 +34,8 @@ function allowed(view: NetworkView) {
     && view.readStatus.probe.availability === "ok";
 }
 
-function reading(target: CurrentTargetValue, current: boolean, lastSuccess: boolean, name: string): CardLatencyReading {
+function reading(target: CurrentTargetValue, current: boolean, lastSuccess: boolean, name: string,
+  singleName: boolean, staleAfter: number | null): CardLatencyReading {
   // On a short refresh failure the host keeps only readings inside its validity
   // window, clears expired values and marks the retained targets refresh-failed.
   const measured = (current && (target.state === "fresh" || target.state === "partial"))
@@ -30,7 +43,10 @@ function reading(target: CurrentTargetValue, current: boolean, lastSuccess: bool
   const unresponsive = measured && target.lossPct === 100;
   const time = target.latencyMs;
   return {
-    id: String(target.targetId), name, unresponsive,
+    id: String(target.targetId), name, unresponsive, sourceName: target.name,
+    singleName,
+    sampledAt: typeof target.sampledAt === "number" && Number.isFinite(target.sampledAt) ? target.sampledAt : null,
+    severity: measured ? target.severity : "unknown", staleAfter,
     state: current || lastSuccess ? target.state : "no-data",
     latencyMs: measured && !unresponsive && time != null && Number.isFinite(time) && time >= 0 ? time : null,
   };
@@ -71,9 +87,12 @@ export function projectHomeLatency(
     const current = view.readState === "ok" && view.readStatus.current.readState === "ok"
       && view.readStatus.probe.readState === "ok";
     const lastSuccess = view.freshness.usingLastSuccess;
+    const counts = new Map<string, number>();
+    for (const target of view.targets) counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
     const readings = view.targets
       .filter(target => selected === null || selected.has(String(target.targetId)))
-      .map(target => reading(target, current, lastSuccess, labels.get(String(target.targetId))!));
+      .map(target => reading(target, current, lastSuccess, labels.get(String(target.targetId))!,
+        counts.get(target.name) === 1, view.freshness.staleAfterSec));
     if (readings.length) byNode.set(sid, readings);
   }
   return { targets, byNode };
